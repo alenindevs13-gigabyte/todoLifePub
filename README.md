@@ -1,4 +1,4 @@
-# todoLife v2.2.7
+# todoLife v2.2.8
 
 `todoLife` — кроссплатформенное приложение для задач, финансов и календаря с акцентом на дисциплину: ежедневные чек‑листы, долгосрочные цели, календарные события и напоминания, плюс инструменты финансового планирования.
 
@@ -22,6 +22,13 @@
 - **Главная**: фотоподложка + минималистичная композиция + мини‑календарь недели + сводка событий и мотивационные цитаты (автосмена).
 
 ## История версий (от новой к старой)
+
+## v2.2.8 (изменения)
+
+- **Analytics backend**: Cloudflare Worker `todolife-analytics` принимает `POST /events` и сохраняет минимальные события в D1 с ретеншном 30 дней.
+- **Баг‑репорты**: отдельный Cloudflare Worker `todolife-bugreports` принимает `POST /bugreport` и сохраняет отчёты в D1.
+- **Баг‑репорты офлайн**: если отправка не удалась, отчёт сохраняется в локальную очередь и автоматически досылается при следующем запуске.
+- **Конфиденциальность**: исправлены установка PIN на первом запуске и закрытие экрана “Конфиденциальность”.
 
 ## v2.2.7 (изменения)
 
@@ -122,7 +129,12 @@ flutter run
 ### Android APK
 
 ```bash
-flutter build apk --release
+flutter build apk --release \
+  --dart-define=ANALYTICS_ENDPOINT=https://todolife-analytics.alenindevs13.workers.dev/events \
+  --dart-define=ANALYTICS_API_KEY=YOUR_KEY \
+  --dart-define=BUGREPORT_ENDPOINT=https://todolife-bugreports.alenindevs13.workers.dev/bugreport \
+  --dart-define=BUGREPORT_API_KEY=YOUR_KEY \
+  --dart-define=APP_VERSION=2.2.8
 ```
 
 Файл: `build/app/outputs/flutter-apk/app-release.apk`

@@ -11,6 +11,7 @@ import 'services/notifications_service.dart';
 import 'services/app_lock_service.dart';
 import 'services/analytics_service.dart';
 import 'services/log_service.dart';
+import 'services/bug_report_service.dart';
 import 'ui/screens/tasks/task_list_screen.dart';
 
 class AppState extends ChangeNotifier {
@@ -19,16 +20,19 @@ class AppState extends ChangeNotifier {
     NotificationsService? notifications,
     AnalyticsService? analytics,
     LogService? logs,
+    BugReportService? bugReports,
   })  : _notifications = notifications,
         _appLock = AppLockService(_storage),
         _analytics = analytics ?? AnalyticsService(),
-        _logs = logs ?? LogService(_storage);
+        _logs = logs ?? LogService(_storage),
+        _bugReports = bugReports ?? BugReportService(_storage);
 
   final UserStorage _storage;
   final NotificationsService? _notifications;
   final AppLockService _appLock;
   final AnalyticsService _analytics;
   final LogService _logs;
+  final BugReportService _bugReports;
 
   ThemeMode _themeMode = ThemeMode.light;
   bool _ready = false;
@@ -119,6 +123,9 @@ class AppState extends ChangeNotifier {
     _calendarEvents = await _storage.loadCalendarEvents();
     await ensureDailyTasksFresh();
     await _maybeShowDailySummaryOnFirstOpen();
+    // Best-effort retry for bug reports saved while offline.
+    // ignore: discarded_futures
+    flushBugReportsQueue();
     _salarySplitDraft = await _storage.loadSalarySplitDraft();
     _savedSalarySplits = await _storage.loadSavedSalarySplits();
     // Show onboarding only on mobile platforms.
@@ -237,6 +244,18 @@ class AppState extends ChangeNotifier {
   void recordInfo(String message) {
     _logs.info(message);
   }
+
+  /// Sends bug report to configured endpoint.
+  /// If sending fails, saves it to an offline queue.
+  Future<bool> sendBugReport(String reportText) async {
+    final ok = await _bugReports.sendNow(reportText);
+    if (ok) return true;
+    await _bugReports.enqueue(reportText);
+    return false;
+  }
+
+  /// Attempts to send all queued bug reports.
+  Future<int> flushBugReportsQueue() => _bugReports.flush();
 
   String buildBugReport({String? userMessage}) {
     final buf = StringBuffer();

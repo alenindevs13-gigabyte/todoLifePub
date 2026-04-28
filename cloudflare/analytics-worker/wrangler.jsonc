@@ -1,0 +1,20 @@
+/**
+ * For more details on how to configure Wrangler, refer to:
+ * https://developers.cloudflare.com/workers/wrangler/configuration/
+ */
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "todolife-analytics",
+  "main": "src/index.js",
+  "compatibility_date": "2026-04-28",
+  "observability": { "enabled": true },
+  "upload_source_maps": true,
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "todolife_analytics",
+      "database_id": "2d1c7320-8de2-4965-af20-f8c6006752e8"
+    }
+  ]
+}

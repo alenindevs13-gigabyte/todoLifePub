@@ -38,6 +38,7 @@ class UserStorage {
   static const _kAnalyticsCountersDate = 'analytics_counters_date_v1';
   static const _kAnalyticsCountersJson = 'analytics_counters_json_v1';
   static const _kBugLogJson = 'bug_log_json_v1';
+  static const _kBugReportQueueJson = 'bug_report_queue_json_v1';
 
   // Sensitive: PIN hash (if user enables app PIN).
   static const _kPrivacyPinHash = 'privacy_pin_hash_v1';
@@ -169,10 +170,23 @@ class UserStorage {
 
   String? loadBugLogJson() => _p.getString(_kBugLogJson);
   Future<void> saveBugLogJson(String raw) => _p.setString(_kBugLogJson, raw);
+  String? loadBugReportQueueJson() => _p.getString(_kBugReportQueueJson);
+  Future<void> saveBugReportQueueJson(String raw) =>
+      _p.setString(_kBugReportQueueJson, raw);
 
   Future<String?> loadPrivacyPinHash() => _readSensitive(_kPrivacyPinHash);
   Future<void> savePrivacyPinHash(String hash) => _writeSensitive(_kPrivacyPinHash, hash);
-  Future<void> clearPrivacyPin() => _secure?.delete(_kPrivacyPinHash) ?? Future.value();
+  Future<void> clearPrivacyPin() async {
+    if (_secure != null) {
+      try {
+        await _secure!.delete(_kPrivacyPinHash);
+        return;
+      } catch (_) {
+        // Fall back to prefs cleanup if secure storage fails.
+      }
+    }
+    await _p.remove(_kPrivacyPinHash);
+  }
 
   Future<SalarySplitDraft> loadSalarySplitDraft() async {
     // Prefer newest schema, but fall back to v3.
@@ -264,9 +278,13 @@ class UserStorage {
 
   Future<String?> _readSensitive(String key) async {
     if (_secure == null) return _p.getString(key);
-    final v = await _secure!.read(key);
-    if (v != null && v.trim().isNotEmpty) return v;
-    // Fallback for pre-migration users.
+    try {
+      final v = await _secure!.read(key);
+      if (v != null && v.trim().isNotEmpty) return v;
+    } catch (_) {
+      // Best-effort: fall back to prefs if secure storage is unavailable/broken.
+    }
+    // Fallback for pre-migration users (and for secure storage failures).
     return _p.getString(key);
   }
 
@@ -275,9 +293,15 @@ class UserStorage {
       await _p.setString(key, value);
       return;
     }
-    await _secure!.write(key, value);
-    // Keep a non-sensitive pointer? For now, store nothing in prefs.
-    await _p.remove(key);
+    try {
+      await _secure!.write(key, value);
+      // Keep a non-sensitive pointer? For now, store nothing in prefs.
+      await _p.remove(key);
+    } catch (_) {
+      // If secure storage fails on the device (e.g. keystore issues),
+      // fall back to SharedPreferences to keep the app functional.
+      await _p.setString(key, value);
+    }
   }
 
   Future<void> _maybeMigrateToSecureStorage() async {

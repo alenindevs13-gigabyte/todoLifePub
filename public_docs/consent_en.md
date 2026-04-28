@@ -22,7 +22,7 @@ You can enable separately:
 
 Important: when these features are enabled, the App **does not send** your content: task/notes text, financial amounts, calendar event contents, and other user records.
 
-Additionally, you can manually generate a **bug report** in settings and send it to the developer. The report contains technical info and recent app logs, without your content.
+Additionally, you can manually generate and send a **bug report** in settings. The report contains technical info and recent app logs, without your content. A photo/screenshot is attached only if you explicitly choose one. If the network is unavailable, the report may be stored in a local queue and sent later.
 
 ## 3) Withdrawal
 

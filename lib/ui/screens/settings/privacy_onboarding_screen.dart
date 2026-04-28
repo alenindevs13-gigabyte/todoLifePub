@@ -117,10 +117,19 @@ class _SetPinDialogState extends State<_SetPinDialog> {
       _busy = true;
       _error = null;
     });
-    await appState.setAppPin(a);
-    if (!mounted) return;
-    setState(() => _busy = false);
-    Navigator.of(context).pop(true);
+    try {
+      await appState.setAppPin(a);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      Navigator.of(context).pop(true);
+    } catch (e, st) {
+      appState.recordError(e, st, context: 'set_pin_onboarding');
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = 'Не удалось сохранить PIN на этом устройстве';
+      });
+    }
   }
 
   @override

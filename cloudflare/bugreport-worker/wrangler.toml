@@ -1,0 +1,13 @@
+name = "todolife-bugreports"
+main = "src/index.ts"
+compatibility_date = "2026-04-28"
+
+[vars]
+# Set secret via: wrangler secret put BUGREPORT_API_KEY
+# BUGREPORT_API_KEY = ""
+
+[[d1_databases]]
+binding = "DB"
+database_name = "todolife_bugreports"
+database_id = "962f2a5c-8d7f-41c7-9c5c-fc76fbeb7b03"
+

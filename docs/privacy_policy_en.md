@@ -30,6 +30,8 @@ If you enable diagnostic reporting (with your consent), the App may send:
 
 We do **not** intend to send the contents of your tasks/notes/financial entries in diagnostic reports.
 
+You may also manually send a **bug report** from Settings → Privacy. It includes your description, technical app information, and recent diagnostic logs. A photo/screenshot is attached only if you explicitly select one.
+
 ## 3) Purposes
 
 We process data to:
@@ -57,6 +59,18 @@ If we add third-party services (analytics, crash reporting, ads), it will be:
 - enabled **only with your consent**
 - reflected in this Policy (including vendor list and links)
 
+### 5.1 Anonymous analytics (optional)
+
+If you enable **Settings → Privacy → Anonymous analytics**, the App may send minimized usage events (for example, app open or navigation tab). We do **not** send task text, note contents, financial amounts, or calendar event contents.
+
+**Infrastructure/processor**: Cloudflare Workers and Cloudflare D1.
+
+### 5.2 Manual bug reports
+
+If you tap **Send bug report**, the report is sent to todoLife infrastructure on Cloudflare (Cloudflare Workers and Cloudflare D1) and is used only to diagnose and fix bugs.
+
+If the network is unavailable, the report may be stored temporarily in a local queue on your device and sent on a later app launch.
+
 ## 6) Permissions
 
 The App may request permissions required for features (e.g., notifications).
@@ -68,6 +82,10 @@ You can manage permissions in your OS settings.
 Local data is stored until you delete it or use “Reset all data”.
 
 Diagnostic data (if enabled) may be retained by the provider for a limited period (often up to 90 days).
+
+Anonymous analytics events (if enabled) are retained for up to 30 days.
+
+Bug reports are retained only for the time needed to diagnose and fix the issue.
 
 ## 8) Security
 

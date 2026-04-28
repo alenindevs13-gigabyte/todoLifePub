@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -17,7 +18,7 @@ class PrivacyScreen extends StatelessWidget {
   Future<void> _sendBugReport(BuildContext context, AppState appState, {required bool isEn}) async {
     final ctrl = TextEditingController();
     XFile? picked;
-    final ok = await showDialog<bool>(
+    final action = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(isEn ? 'Bug report' : 'Баг-репорт'),
@@ -75,30 +76,65 @@ class PrivacyScreen extends StatelessWidget {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
+            onPressed: () => Navigator.of(context).pop('cancel'),
             child: Text(isEn ? 'Cancel' : 'Отмена'),
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
+          OutlinedButton(
+            onPressed: () => Navigator.of(context).pop('share'),
             child: Text(isEn ? 'Share' : 'Поделиться'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop('send'),
+            child: Text(isEn ? 'Send' : 'Отправить'),
           ),
         ],
       ),
     );
-    if (ok != true) return;
     final report = appState.buildBugReport(userMessage: ctrl.text);
-    if (picked != null) {
-      await Share.shareXFiles(
-        [picked!],
-        text: report,
-        subject: 'todoLife bug report',
-      );
-    } else {
-      await Share.share(
-        report,
-        subject: 'todoLife bug report',
-      );
+    if (action == null || action == 'cancel') return;
+
+    if (action == 'share') {
+      if (picked != null) {
+        await Share.shareXFiles(
+          [picked!],
+          text: report,
+          subject: 'todoLife bug report',
+        );
+      } else {
+        await Share.share(
+          report,
+          subject: 'todoLife bug report',
+        );
+      }
+      return;
     }
+
+    // action == 'send'
+    final ok = await appState.sendBugReport(report);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            ok
+                ? (isEn ? 'Bug report sent' : 'Баг-репорт отправлен')
+                : (isEn
+                    ? 'No connection / endpoint not configured. Saved to queue.'
+                    : 'Нет соединения или сервер не настроен. Сохранено в очередь.'),
+          ),
+          action: SnackBarAction(
+            label: isEn ? 'Share' : 'Поделиться',
+            onPressed: () async {
+              if (picked != null) {
+                await Share.shareXFiles([picked!], text: report, subject: 'todoLife bug report');
+              } else {
+                await Share.share(report, subject: 'todoLife bug report');
+              }
+            },
+          ),
+        ),
+      );
   }
 
   @override
@@ -184,7 +220,15 @@ class PrivacyScreen extends StatelessWidget {
           title: const Text('Конфиденциальность'),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(context).maybePop(),
+              onPressed: () {
+                // Privacy screen is opened via context.go('/settings/privacy'),
+                // so there's often nothing to pop. Fall back to settings root.
+                if (GoRouter.of(context).canPop()) {
+                  context.pop();
+                } else {
+                  context.go('/settings');
+                }
+              },
               child: Text(isEn ? 'Close' : 'Закрыть'),
             ),
           ],

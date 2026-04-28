@@ -15,6 +15,8 @@ You may separately enable:
 - **Crash reports**: technical crash details to help fix bugs.
 - **Anonymous analytics**: aggregated usage events to improve UX.
 
+You may also manually send a **bug report** from Settings → Privacy. It contains technical app information and recent logs, without your task/note/finance content. A photo/screenshot is attached only if you explicitly choose one. If the network is unavailable, the report may be stored in a local queue and sent later.
+
 ## 3) Withdrawal
 
 You can withdraw consent at any time in Settings → Privacy by turning the toggles off.
