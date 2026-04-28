@@ -1,4 +1,4 @@
-package com.example.todolife
+package com.alenin.todolife
 
 import android.view.WindowManager
 import io.flutter.embedding.engine.FlutterEngine

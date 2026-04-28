@@ -1,0 +1,13 @@
+## Android release signing example (DO NOT COMMIT key.properties)
+#
+# 1) Create a keystore:
+#    keytool -genkeypair -v -storetype JKS -keystore android/app/upload-keystore.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
+#
+# 2) Copy this file to project root as `key.properties`
+# 3) Fill values and keep it local only.
+
+storeFile=android/app/upload-keystore.jks
+storePassword=CHANGE_ME
+keyAlias=upload
+keyPassword=CHANGE_ME
+
