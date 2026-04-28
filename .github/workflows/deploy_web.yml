@@ -30,7 +30,7 @@ jobs:
           ruby-version: "3.3"
 
       - name: Install Jekyll
-        run: gem install jekyll -N
+        run: gem install jekyll minima -N
 
       - name: Build site (public_docs -> _site)
         run: jekyll build --source public_docs --destination _site
