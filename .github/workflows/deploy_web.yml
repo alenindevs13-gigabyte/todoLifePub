@@ -24,10 +24,21 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
+      - name: Set up Ruby (for Jekyll)
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+
+      - name: Install Jekyll
+        run: gem install jekyll -N
+
+      - name: Build site (public_docs -> _site)
+        run: jekyll build --source public_docs --destination _site
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: public_docs
+          path: _site
 
   deploy:
     needs: build
