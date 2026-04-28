@@ -8,6 +8,9 @@ This checklist helps you publish **todoLife** legally and safely with respect to
 - **Support / contact email**
 - (Recommended) **Terms of Use / EULA URL**
 
+If you use GitHub Pages for hosting docs, a typical URL looks like:
+`https://<github-username>.github.io/<repo-name>/`
+
 ## 2) In-app privacy section (recommended)
 
 Make sure the app has a visible place where users can:
