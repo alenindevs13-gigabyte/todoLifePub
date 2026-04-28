@@ -16,6 +16,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
   String? _error;
   bool? _hasPin;
   bool? _deviceAuthAvailable;
+  bool _autoTriedDeviceAuth = false;
 
   @override
   void dispose() {
@@ -34,6 +35,13 @@ class _AppLockScreenState extends State<AppLockScreen> {
       _hasPin = hasPin;
       _deviceAuthAvailable = dev;
     });
+    if (hasPin && dev && !_autoTriedDeviceAuth) {
+      _autoTriedDeviceAuth = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _busy) return;
+        _unlockWithDevice(appState);
+      });
+    }
   }
 
   Future<void> _unlockWithPin(AppState appState) async {
@@ -120,7 +128,9 @@ class _AppLockScreenState extends State<AppLockScreen> {
                                   : () async {
                                       // Disable lock for now.
                                       await appState.updateLockSettings(
-                                        appState.lockSettings.copyWith(enabled: false),
+                                        appState.lockSettings.copyWith(
+                                          enabled: false,
+                                        ),
                                       );
                                       appState.unlock();
                                     },
@@ -142,14 +152,20 @@ class _AppLockScreenState extends State<AppLockScreen> {
                       const SizedBox(height: 12),
                       if (hasPin)
                         FilledButton(
-                          onPressed: _busy ? null : () => _unlockWithPin(appState),
+                          onPressed: _busy
+                              ? null
+                              : () => _unlockWithPin(appState),
                           child: const Text('Разблокировать'),
                         ),
                       if (dev) ...[
                         if (hasPin) const SizedBox(height: 8),
                         OutlinedButton(
-                          onPressed: _busy ? null : () => _unlockWithDevice(appState),
-                          child: const Text('Использовать биометрию/пароль устройства'),
+                          onPressed: _busy
+                              ? null
+                              : () => _unlockWithDevice(appState),
+                          child: const Text(
+                            'Использовать биометрию/пароль устройства',
+                          ),
                         ),
                       ],
                     ],
@@ -163,4 +179,3 @@ class _AppLockScreenState extends State<AppLockScreen> {
     );
   }
 }
-

@@ -6,6 +6,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences_windows/shared_preferences_windows.dart';
 
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'app_state.dart';
@@ -91,7 +92,7 @@ class _MyAppState extends State<MyApp> {
         if (!widget.appState.ready) {
           return const MaterialApp(
             debugShowCheckedModeBanner: false,
-            home: Scaffold(body: Center(child: CircularProgressIndicator())),
+            home: _HeartbeatLoadingScreen(),
           );
         }
 
@@ -151,6 +152,100 @@ class _MyAppState extends State<MyApp> {
         );
       },
     );
+  }
+}
+
+class _HeartbeatLoadingScreen extends StatefulWidget {
+  const _HeartbeatLoadingScreen();
+
+  @override
+  State<_HeartbeatLoadingScreen> createState() => _HeartbeatLoadingScreenState();
+}
+
+class _HeartbeatLoadingScreenState extends State<_HeartbeatLoadingScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1300),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  double _beat(double t) {
+    final first = math.exp(-math.pow((t - 0.18) / 0.07, 2).toDouble());
+    final second = math.exp(-math.pow((t - 0.36) / 0.09, 2).toDouble()) * 0.75;
+    return first + second;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Center(
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, child) {
+            final beat = _beat(_controller.value);
+            final scale = 1.0 + beat * 0.18;
+            return Transform.scale(
+              scale: scale,
+              child: CustomPaint(
+                size: const Size.square(92),
+                painter: _HeartbeatRingPainter(progress: _controller.value, beat: beat),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _HeartbeatRingPainter extends CustomPainter {
+  const _HeartbeatRingPainter({required this.progress, required this.beat});
+
+  final double progress;
+  final double beat;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.shortestSide / 2 - 8;
+    final base = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 4
+      ..color = Colors.white.withValues(alpha: 0.14 + beat * 0.18);
+    final pulse = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 5 + beat * 2
+      ..shader = const SweepGradient(
+        colors: [Colors.white24, Colors.white, Colors.white24],
+      ).createShader(Rect.fromCircle(center: center, radius: radius));
+
+    canvas.drawCircle(center, radius, base);
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(progress * math.pi * 2);
+    canvas.translate(-center.dx, -center.dy);
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: radius),
+      -math.pi / 2,
+      math.pi * 1.35,
+      false,
+      pulse,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _HeartbeatRingPainter oldDelegate) {
+    return oldDelegate.progress != progress || oldDelegate.beat != beat;
   }
 }
 

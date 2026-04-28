@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import '../models/task_item.dart';
 import '../models/calendar_event.dart';
+import '../models/habit_item.dart';
 import '../models/salary_split.dart';
 import '../ui/screens/tasks/task_list_screen.dart';
 import 'secure_kv_storage.dart';
@@ -27,13 +28,15 @@ class UserStorage {
   static const _kSalarySplitLast = 'salary_split_last_v4';
   static const _kSalarySplitSaved = 'salary_split_saved_v4';
   static const _kCalendarEvents = 'calendar_events_v1';
+  static const _kHabits = 'habits_v1';
 
   // Privacy / app lock settings (not sensitive)
   static const _kPrivacyLockEnabled = 'privacy_lock_enabled_v1';
   static const _kPrivacyAutoLockSeconds = 'privacy_autolock_seconds_v1';
   static const _kPrivacyPreventScreenshots = 'privacy_prevent_screenshots_v1';
   static const _kPrivacyBiometricEnabled = 'privacy_biometric_enabled_v1';
-  static const _kConsentCrashReportsEnabled = 'consent_crash_reports_enabled_v1';
+  static const _kConsentCrashReportsEnabled =
+      'consent_crash_reports_enabled_v1';
   static const _kConsentAnalyticsEnabled = 'consent_analytics_enabled_v1';
   static const _kAnalyticsCountersDate = 'analytics_counters_date_v1';
   static const _kAnalyticsCountersJson = 'analytics_counters_json_v1';
@@ -93,9 +96,7 @@ class UserStorage {
     return decoded
         .whereType<Map>()
         .map(
-          (m) => TaskItem.fromJson(
-            m.map((k, v) => MapEntry(k.toString(), v)),
-          ),
+          (m) => TaskItem.fromJson(m.map((k, v) => MapEntry(k.toString(), v))),
         )
         .where((t) => t.id.isNotEmpty)
         .toList(growable: false);
@@ -141,7 +142,7 @@ class UserStorage {
       _p.setInt(_kPrivacyAutoLockSeconds, v);
 
   bool loadPrivacyPreventScreenshots() =>
-      _p.getBool(_kPrivacyPreventScreenshots) ?? true;
+      _p.getBool(_kPrivacyPreventScreenshots) ?? false;
   Future<void> savePrivacyPreventScreenshots(bool v) =>
       _p.setBool(_kPrivacyPreventScreenshots, v);
 
@@ -175,11 +176,13 @@ class UserStorage {
       _p.setString(_kBugReportQueueJson, raw);
 
   Future<String?> loadPrivacyPinHash() => _readSensitive(_kPrivacyPinHash);
-  Future<void> savePrivacyPinHash(String hash) => _writeSensitive(_kPrivacyPinHash, hash);
+  Future<void> savePrivacyPinHash(String hash) =>
+      _writeSensitive(_kPrivacyPinHash, hash);
   Future<void> clearPrivacyPin() async {
-    if (_secure != null) {
+    final secure = _secure;
+    if (secure != null) {
       try {
-        await _secure!.delete(_kPrivacyPinHash);
+        await secure.delete(_kPrivacyPinHash);
         return;
       } catch (_) {
         // Fall back to prefs cleanup if secure storage fails.
@@ -191,7 +194,8 @@ class UserStorage {
   Future<SalarySplitDraft> loadSalarySplitDraft() async {
     // Prefer newest schema, but fall back to v3.
     final raw =
-        await _readSensitive(_kSalarySplitLast) ?? await _readSensitive(_kSalarySplitLastV3);
+        await _readSensitive(_kSalarySplitLast) ??
+        await _readSensitive(_kSalarySplitLastV3);
     if (raw == null || raw.trim().isEmpty) {
       return const SalarySplitDraft(
         salary: 0,
@@ -221,7 +225,8 @@ class UserStorage {
   }
 
   Future<List<SalarySplitSaved>> loadSavedSalarySplits() async {
-    final raw = await _readSensitive(_kSalarySplitSaved) ??
+    final raw =
+        await _readSensitive(_kSalarySplitSaved) ??
         await _readSensitive(_kSalarySplitSavedV3);
     if (raw == null || raw.trim().isEmpty) return const [];
     final decoded = jsonDecode(raw);
@@ -267,6 +272,27 @@ class UserStorage {
     );
   }
 
+  Future<List<HabitItem>> loadHabits() async {
+    final raw = await _readSensitive(_kHabits);
+    if (raw == null || raw.trim().isEmpty) return const [];
+    final decoded = jsonDecode(raw);
+    if (decoded is! List) return const [];
+    return decoded
+        .whereType<Map>()
+        .map(
+          (m) => HabitItem.fromJson(m.map((k, v) => MapEntry(k.toString(), v))),
+        )
+        .where((h) => h.id.isNotEmpty && h.title.trim().isNotEmpty)
+        .toList(growable: false);
+  }
+
+  Future<void> saveHabits(List<HabitItem> habits) async {
+    await _writeSensitive(
+      _kHabits,
+      jsonEncode(habits.map((h) => h.toJson()).toList()),
+    );
+  }
+
   String _tasksKey(TaskKind kind) {
     switch (kind) {
       case TaskKind.daily:
@@ -277,9 +303,10 @@ class UserStorage {
   }
 
   Future<String?> _readSensitive(String key) async {
-    if (_secure == null) return _p.getString(key);
+    final secure = _secure;
+    if (secure == null) return _p.getString(key);
     try {
-      final v = await _secure!.read(key);
+      final v = await secure.read(key);
       if (v != null && v.trim().isNotEmpty) return v;
     } catch (_) {
       // Best-effort: fall back to prefs if secure storage is unavailable/broken.
@@ -289,12 +316,13 @@ class UserStorage {
   }
 
   Future<void> _writeSensitive(String key, String value) async {
-    if (_secure == null) {
+    final secure = _secure;
+    if (secure == null) {
       await _p.setString(key, value);
       return;
     }
     try {
-      await _secure!.write(key, value);
+      await secure.write(key, value);
       // Keep a non-sensitive pointer? For now, store nothing in prefs.
       await _p.remove(key);
     } catch (_) {
@@ -305,7 +333,8 @@ class UserStorage {
   }
 
   Future<void> _maybeMigrateToSecureStorage() async {
-    if (_secure == null) return;
+    final secure = _secure;
+    if (secure == null) return;
     const keys = <String>[
       _kTasksDaily,
       _kTasksLong,
@@ -314,17 +343,18 @@ class UserStorage {
       _kSalarySplitSaved,
       _kSalarySplitSavedV3,
       _kCalendarEvents,
+      _kHabits,
     ];
     for (final key in keys) {
       // If secure already has value, prefer it and clean prefs.
-      final existing = await _secure!.read(key);
+      final existing = await secure.read(key);
       if (existing != null && existing.trim().isNotEmpty) {
         await _p.remove(key);
         continue;
       }
       final raw = _p.getString(key);
       if (raw == null || raw.trim().isEmpty) continue;
-      await _secure!.write(key, raw);
+      await secure.write(key, raw);
       await _p.remove(key);
     }
   }
@@ -335,4 +365,3 @@ class UserStorage {
     await _secure?.deleteAll();
   }
 }
-

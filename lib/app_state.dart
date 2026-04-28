@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'models/task_item.dart';
 import 'models/calendar_event.dart';
+import 'models/habit_item.dart';
 import 'models/salary_split.dart';
 import 'services/user_storage.dart';
 import 'services/notifications_service.dart';
@@ -21,11 +22,11 @@ class AppState extends ChangeNotifier {
     AnalyticsService? analytics,
     LogService? logs,
     BugReportService? bugReports,
-  })  : _notifications = notifications,
-        _appLock = AppLockService(_storage),
-        _analytics = analytics ?? AnalyticsService(),
-        _logs = logs ?? LogService(_storage),
-        _bugReports = bugReports ?? BugReportService(_storage);
+  }) : _notifications = notifications,
+       _appLock = AppLockService(_storage),
+       _analytics = analytics ?? AnalyticsService(),
+       _logs = logs ?? LogService(_storage),
+       _bugReports = bugReports ?? BugReportService(_storage);
 
   final UserStorage _storage;
   final NotificationsService? _notifications;
@@ -41,20 +42,20 @@ class AppState extends ChangeNotifier {
   List<TaskItem> _dailyTasks = const [];
   List<TaskItem> _longTasks = const [];
   List<CalendarEvent> _calendarEvents = const [];
-  SalarySplitDraft _salarySplitDraft =
-      const SalarySplitDraft(
-        salary: 0,
-        percents: {},
-        customAmounts: {},
-        mode: SalarySplitMode.percent,
-        manualAmounts: {},
-      );
+  List<HabitItem> _habits = const [];
+  SalarySplitDraft _salarySplitDraft = const SalarySplitDraft(
+    salary: 0,
+    percents: {},
+    customAmounts: {},
+    mode: SalarySplitMode.percent,
+    manualAmounts: {},
+  );
   List<SalarySplitSaved> _savedSalarySplits = const [];
 
   AppLockSettings _lockSettings = const AppLockSettings(
     enabled: false,
     autoLockSeconds: 0,
-    preventScreenshots: true,
+    preventScreenshots: false,
     biometricEnabled: false,
   );
 
@@ -89,11 +90,14 @@ class AppState extends ChangeNotifier {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final last = _storage.loadDailyTasksDate();
-    final lastDay = last == null ? null : DateTime(last.year, last.month, last.day);
+    final lastDay = last == null
+        ? null
+        : DateTime(last.year, last.month, last.day);
     if (lastDay == null || lastDay.isBefore(today)) {
       // New day: переносим незавершённые задачи на сегодня (выполненные убираем).
-      final carried =
-          _dailyTasks.where((t) => !t.done && t.id.isNotEmpty).toList(growable: false);
+      final carried = _dailyTasks
+          .where((t) => !t.done && t.id.isNotEmpty)
+          .toList(growable: false);
       _dailyTasks = carried;
       await _storage.saveTasks(TaskKind.daily, _dailyTasks);
       await _storage.saveDailyTasksDate(today);
@@ -104,6 +108,10 @@ class AppState extends ChangeNotifier {
   SalarySplitDraft get salarySplitDraft => _salarySplitDraft;
   List<SalarySplitSaved> get savedSalarySplits => _savedSalarySplits;
   List<CalendarEvent> get calendarEvents => _calendarEvents;
+  List<HabitItem> get habits => _habits;
+  List<HabitItem> get activeHabits => _habits
+      .where((h) => h.daysCount(DateTime.now()) > 0)
+      .toList(growable: false);
 
   Future<void> init() async {
     await _logs.ensureLoaded();
@@ -121,6 +129,7 @@ class AppState extends ChangeNotifier {
     _dailyTasks = await _storage.loadTasks(TaskKind.daily);
     _longTasks = await _storage.loadTasks(TaskKind.long);
     _calendarEvents = await _storage.loadCalendarEvents();
+    _habits = await _storage.loadHabits();
     await ensureDailyTasksFresh();
     await _maybeShowDailySummaryOnFirstOpen();
     // Best-effort retry for bug reports saved while offline.
@@ -129,7 +138,8 @@ class AppState extends ChangeNotifier {
     _salarySplitDraft = await _storage.loadSalarySplitDraft();
     _savedSalarySplits = await _storage.loadSavedSalarySplits();
     // Show onboarding only on mobile platforms.
-    _showPrivacyOnboarding = (Platform.isAndroid || Platform.isIOS) &&
+    _showPrivacyOnboarding =
+        (Platform.isAndroid || Platform.isIOS) &&
         !_storage.loadPrivacyOnboardingShown();
     _ready = true;
     // Best-effort anonymous app-open signal.
@@ -170,10 +180,7 @@ class AppState extends ChangeNotifier {
         // ignore: discarded_futures
         _analytics.logEvent(
           'daily_summary',
-          params: {
-            'day': storedDay,
-            'counts': stored,
-          },
+          params: {'day': storedDay, 'counts': stored},
         );
       }
       stored = {};
@@ -214,10 +221,7 @@ class AppState extends ChangeNotifier {
         // ignore: discarded_futures
         _analytics.logEvent(
           'daily_summary',
-          params: {
-            'day': prevDay,
-            'counts': prev,
-          },
+          params: {'day': prevDay, 'counts': prev},
         );
       }
       _analyticsDay = today;
@@ -237,7 +241,9 @@ class AppState extends ChangeNotifier {
   }
 
   void recordError(Object error, StackTrace stack, {String? context}) {
-    final ctx = (context == null || context.trim().isEmpty) ? '' : ' [$context]';
+    final ctx = (context == null || context.trim().isEmpty)
+        ? ''
+        : ' [$context]';
     _logs.error('$error$ctx', stack: stack.toString());
   }
 
@@ -293,7 +299,9 @@ class AppState extends ChangeNotifier {
 
   Future<void> setLanguageCode(String code) async {
     await _storage.saveLanguageCode(code);
-    _locale = code == 'en' ? const Locale('en', 'US') : const Locale('ru', 'RU');
+    _locale = code == 'en'
+        ? const Locale('en', 'US')
+        : const Locale('ru', 'RU');
     notifyListeners();
   }
 
@@ -318,8 +326,8 @@ class AppState extends ChangeNotifier {
   Future<void> clearAppPin() => _appLock.clearPin();
   Future<bool> verifyAppPin(String pin) => _appLock.verifyPin(pin);
   Future<bool> authenticateWithDevice() => _appLock.tryAuthenticateWithDevice(
-        onError: (e, st) => recordError(e, st, context: 'device_auth'),
-      );
+    onError: (e, st) => recordError(e, st, context: 'device_auth'),
+  );
   Future<bool> deviceAuthAvailable() => _appLock.deviceAuthAvailable();
 
   void onAppBackgrounded() {
@@ -390,8 +398,9 @@ class AppState extends ChangeNotifier {
     if (kind == TaskKind.long) {
       await _deleteCalendarEventsForTask(id);
     }
-    final updated =
-        tasks(kind).where((t) => t.id != id).toList(growable: false);
+    final updated = tasks(
+      kind,
+    ).where((t) => t.id != id).toList(growable: false);
     await _setTasks(kind, updated);
   }
 
@@ -406,8 +415,12 @@ class AppState extends ChangeNotifier {
     await _setTasks(kind, const []);
   }
 
-  Future<void> upsertTask(TaskKind kind,
-      {String? id, required String text, String? deadlineDateKey}) async {
+  Future<void> upsertTask(
+    TaskKind kind, {
+    String? id,
+    required String text,
+    String? deadlineDateKey,
+  }) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     final normalized = text.trim();
     if (normalized.isEmpty) return;
@@ -612,8 +625,9 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> deleteSavedSalarySplit(int savedAtMs) async {
-    _savedSalarySplits =
-        _savedSalarySplits.where((e) => e.savedAtMs != savedAtMs).toList(growable: false);
+    _savedSalarySplits = _savedSalarySplits
+        .where((e) => e.savedAtMs != savedAtMs)
+        .toList(growable: false);
     await _storage.saveSavedSalarySplits(_savedSalarySplits);
     notifyListeners();
   }
@@ -626,6 +640,7 @@ class AppState extends ChangeNotifier {
       'dailyTasks': _dailyTasks.map((t) => t.toJson()).toList(),
       'longTasks': _longTasks.map((t) => t.toJson()).toList(),
       'calendarEvents': _calendarEvents.map((e) => e.toJson()).toList(),
+      'habits': _habits.map((h) => h.toJson()).toList(),
       'salarySplitDraft': _salarySplitDraft.toJson(),
       'savedSalarySplits': _savedSalarySplits.map((s) => s.toJson()).toList(),
     };
@@ -637,6 +652,7 @@ class AppState extends ChangeNotifier {
     _dailyTasks = const [];
     _longTasks = const [];
     _calendarEvents = const [];
+    _habits = const [];
     _salarySplitDraft = const SalarySplitDraft(
       salary: 0,
       percents: {},
@@ -678,11 +694,41 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> deleteCalendarEvent(String id) async {
-    final next = _calendarEvents.where((e) => e.id != id).toList(growable: false);
+    final next = _calendarEvents
+        .where((e) => e.id != id)
+        .toList(growable: false);
     _calendarEvents = next;
     await _storage.saveCalendarEvents(_calendarEvents);
     await _notifications?.cancelForEventId(id);
     notifyListeners();
   }
-}
 
+  Future<void> upsertHabit(HabitItem habit) async {
+    final idx = _habits.indexWhere((h) => h.id == habit.id);
+    final next = [..._habits];
+    final isNew = idx < 0;
+    if (isNew) {
+      next.insert(0, habit);
+    } else {
+      next[idx] = habit;
+    }
+    _habits = next;
+    await _storage.saveHabits(_habits);
+    if (isNew) {
+      await _notifications?.showHabitCreatedEncouragement(habit);
+    }
+    notifyListeners();
+  }
+
+  Future<void> deleteHabit(String id) async {
+    _habits = _habits.where((h) => h.id != id).toList(growable: false);
+    await _storage.saveHabits(_habits);
+    notifyListeners();
+  }
+
+  Future<void> clearHabits() async {
+    _habits = const [];
+    await _storage.saveHabits(_habits);
+    notifyListeners();
+  }
+}

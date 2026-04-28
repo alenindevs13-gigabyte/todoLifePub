@@ -3,13 +3,28 @@ import 'package:flutter/material.dart';
 import '../../../app_state.dart';
 import '../../scope/app_state_scope.dart';
 
-class PrivacyOnboardingScreen extends StatelessWidget {
+class PrivacyOnboardingScreen extends StatefulWidget {
   const PrivacyOnboardingScreen({super.key});
+
+  @override
+  State<PrivacyOnboardingScreen> createState() => _PrivacyOnboardingScreenState();
+}
+
+class _PrivacyOnboardingScreenState extends State<PrivacyOnboardingScreen> {
+  bool _showPinSetup = false;
 
   @override
   Widget build(BuildContext context) {
     final appState = AppStateScope.of(context);
     final isEn = appState.locale.languageCode == 'en';
+
+    if (_showPinSetup) {
+      return _PinSetupPage(
+        appState: appState,
+        isEn: isEn,
+        onBack: () => setState(() => _showPinSetup = false),
+      );
+    }
 
     return SafeArea(
       child: Scaffold(
@@ -39,19 +54,7 @@ class PrivacyOnboardingScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 16),
                       FilledButton(
-                        onPressed: () async {
-                          final ok = await showDialog<bool>(
-                            context: context,
-                            builder: (_) => _SetPinDialog(appState: appState),
-                          );
-                          if (!context.mounted) return;
-                          if (ok == true) {
-                            await appState.updateLockSettings(
-                              appState.lockSettings.copyWith(enabled: true),
-                            );
-                          }
-                          await appState.dismissPrivacyOnboarding();
-                        },
+                        onPressed: () => setState(() => _showPinSetup = true),
                         child: Text(isEn ? 'Set PIN' : 'Установить PIN'),
                       ),
                       const SizedBox(height: 8),
@@ -81,16 +84,22 @@ class PrivacyOnboardingScreen extends StatelessWidget {
   }
 }
 
-class _SetPinDialog extends StatefulWidget {
-  const _SetPinDialog({required this.appState});
+class _PinSetupPage extends StatefulWidget {
+  const _PinSetupPage({
+    required this.appState,
+    required this.isEn,
+    required this.onBack,
+  });
 
   final AppState appState;
+  final bool isEn;
+  final VoidCallback onBack;
 
   @override
-  State<_SetPinDialog> createState() => _SetPinDialogState();
+  State<_PinSetupPage> createState() => _PinSetupPageState();
 }
 
-class _SetPinDialogState extends State<_SetPinDialog> {
+class _PinSetupPageState extends State<_PinSetupPage> {
   final _pin1 = TextEditingController();
   final _pin2 = TextEditingController();
   String? _error;
@@ -121,8 +130,11 @@ class _SetPinDialogState extends State<_SetPinDialog> {
     try {
       await widget.appState.setAppPin(a);
       if (!mounted) return;
-      setState(() => _busy = false);
-      Navigator.of(context).pop(true);
+      await widget.appState.updateLockSettings(
+        widget.appState.lockSettings.copyWith(enabled: true),
+      );
+      widget.appState.unlock();
+      await widget.appState.dismissPrivacyOnboarding();
     } catch (e, st) {
       widget.appState.recordError(e, st, context: 'set_pin_onboarding');
       if (!mounted) return;
@@ -135,43 +147,85 @@ class _SetPinDialogState extends State<_SetPinDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('PIN-код'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            controller: _pin1,
-            keyboardType: TextInputType.number,
-            obscureText: true,
-            decoration: InputDecoration(
-              labelText: 'Новый PIN',
-              border: const OutlineInputBorder(),
-              errorText: _error,
+    final isEn = widget.isEn;
+
+    return SafeArea(
+      child: Scaffold(
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        isEn ? 'Set app PIN' : 'Установка PIN-кода',
+                        style: Theme.of(context).textTheme.titleLarge,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        isEn
+                            ? 'Enter and confirm a PIN. It will be used to unlock the app.'
+                            : 'Введите и повторите PIN-код. Он будет использоваться для разблокировки приложения.',
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 16),
+                      TextField(
+                        controller: _pin1,
+                        keyboardType: TextInputType.number,
+                        obscureText: true,
+                        decoration: InputDecoration(
+                          labelText: isEn ? 'New PIN' : 'Новый PIN',
+                          border: const OutlineInputBorder(),
+                          errorText: _error,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _pin2,
+                        keyboardType: TextInputType.number,
+                        obscureText: true,
+                        decoration: InputDecoration(
+                          labelText: isEn ? 'Repeat PIN' : 'Повторите PIN',
+                          border: const OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: _busy ? null : _save,
+                        child: _busy
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : Text(isEn ? 'Set PIN' : 'Установить PIN'),
+                      ),
+                      const SizedBox(height: 8),
+                      OutlinedButton(
+                        onPressed: _busy ? null : widget.onBack,
+                        child: Text(isEn ? 'Back' : 'Назад'),
+                      ),
+                      TextButton(
+                        onPressed: _busy
+                            ? null
+                            : () => widget.appState.dismissPrivacyOnboarding(),
+                        child: Text(isEn ? 'Set later' : 'Установить позже'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _pin2,
-            keyboardType: TextInputType.number,
-            obscureText: true,
-            decoration: const InputDecoration(
-              labelText: 'Повторите PIN',
-              border: OutlineInputBorder(),
-            ),
-          ),
-        ],
+        ),
       ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-          child: const Text('Позже'),
-        ),
-        FilledButton(
-          onPressed: _busy ? null : _save,
-          child: const Text('Установить'),
-        ),
-      ],
     );
   }
 }

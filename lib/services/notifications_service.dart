@@ -5,6 +5,7 @@ import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../models/calendar_event.dart';
+import '../models/habit_item.dart';
 import '../models/task_item.dart';
 
 class NotificationsService {
@@ -43,8 +44,10 @@ class NotificationsService {
     );
 
     // Android 13+ runtime permission.
-    final android = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
     await android?.requestNotificationsPermission();
   }
 
@@ -65,10 +68,7 @@ class NotificationsService {
         .map((t) => '• ${t.text.trim()}')
         .toList(growable: false);
     final extra = tasks.length - lines.length;
-    final body = [
-      ...lines,
-      if (extra > 0) '…и ещё $extra',
-    ].join('\n');
+    final body = [...lines, if (extra > 0) '…и ещё $extra'].join('\n');
 
     final androidDetails = AndroidNotificationDetails(
       'daily_tasks_summary',
@@ -95,6 +95,30 @@ class NotificationsService {
       body: body,
       notificationDetails: details,
       payload: dateKey,
+    );
+  }
+
+  Future<void> showHabitCreatedEncouragement(HabitItem habit) async {
+    if (kIsWeb) return;
+    if (habit.title.trim().isEmpty) return;
+
+    final androidDetails = AndroidNotificationDetails(
+      'habit_created',
+      'Habit encouragement',
+      channelDescription: 'Encouragement shown after creating a new habit',
+      importance: Importance.max,
+      priority: Priority.high,
+      playSound: true,
+      enableVibration: true,
+    );
+
+    final details = NotificationDetails(android: androidDetails);
+    await _plugin.show(
+      id: _stableId('habit_created:${habit.id}'),
+      title: 'Отличное начало',
+      body: 'Привычка "${habit.title}" создана. Маленький шаг каждый день.',
+      notificationDetails: details,
+      payload: habit.id,
     );
   }
 
@@ -169,4 +193,3 @@ class NotificationsService {
     return hash & 0x7FFFFFFF;
   }
 }
-

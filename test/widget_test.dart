@@ -29,7 +29,9 @@ void main() {
     return appState;
   }
 
-  testWidgets('App renders bottom navigation items', (WidgetTester tester) async {
+  testWidgets('App renders bottom navigation items', (
+    WidgetTester tester,
+  ) async {
     await pumpApp(tester);
     expect(find.text('Главная'), findsOneWidget);
     expect(find.text('Задачи'), findsOneWidget);
@@ -38,7 +40,9 @@ void main() {
     expect(find.text('Настройки'), findsOneWidget);
   });
 
-  testWidgets('Navigation to all main sections works', (WidgetTester tester) async {
+  testWidgets('Navigation to all main sections works', (
+    WidgetTester tester,
+  ) async {
     await pumpApp(tester);
 
     // Daily tasks.
@@ -68,7 +72,9 @@ void main() {
     expect(find.byType(SettingsScreen), findsOneWidget);
   });
 
-  testWidgets('Task edit screen opens from daily task list', (WidgetTester tester) async {
+  testWidgets('Task edit screen opens from daily task list', (
+    WidgetTester tester,
+  ) async {
     await pumpApp(tester);
 
     // Daily -> +
@@ -86,80 +92,84 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('Finance: percent chip fills amount; reset clears allocations; save/delete budget works',
-      (WidgetTester tester) async {
-    final appState = await pumpApp(tester);
+  testWidgets(
+    'Finance: percent chip fills amount; reset clears allocations; save/delete budget works',
+    (WidgetTester tester) async {
+      await pumpApp(tester);
 
-    await tester.tap(find.text('Финансы'));
-    await tester.pumpAndSettle();
-    expect(
-      find.byWidgetPredicate(
+      await tester.tap(find.text('Финансы'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is TextField && w.decoration?.labelText == 'Средства',
+        ),
+        findsOneWidget,
+      );
+
+      // TabBarView adds a horizontal [Scrollable]; the salary list is vertical only.
+      final financeScroll = find.descendant(
+        of: find.byKey(const PageStorageKey('salary_split_list')),
+        matching: find.byWidgetPredicate(
+          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+        ),
+      );
+
+      // Enter salary (editor becomes available immediately).
+      final salaryField = find.byWidgetPredicate(
         (w) => w is TextField && w.decoration?.labelText == 'Средства',
-      ),
-      findsOneWidget,
-    );
+      );
+      await tester.enterText(salaryField, '100000');
+      await tester.pumpAndSettle();
 
-    // TabBarView adds a horizontal [Scrollable]; the salary list is vertical only.
-    final financeScroll = find.descendant(
-      of: find.byKey(const PageStorageKey('salary_split_list')),
-      matching: find.byWidgetPredicate(
-        (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-      ),
-    );
+      expect(find.text('Суммы по категориям'), findsOneWidget);
 
-    // Enter salary (editor becomes available immediately).
-    final salaryField = find.byWidgetPredicate(
-      (w) => w is TextField && w.decoration?.labelText == 'Средства',
-    );
-    await tester.enterText(salaryField, '100000');
-    await tester.pumpAndSettle();
+      // Tap percent helper on first category to auto-fill.
+      await tester.tap(find.text('10%').first);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Подстановка: 10%'), findsWidgets);
 
-    expect(find.text('Суммы по категориям'), findsOneWidget);
+      // Scroll down to the save button.
+      final saveButton = find.descendant(
+        of: find.byType(SalarySplitScreen),
+        matching: find.text('Сохранить'),
+      );
+      await tester.scrollUntilVisible(
+        saveButton,
+        500,
+        scrollable: financeScroll,
+      );
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+      expect(find.text('Сохраненные бюджеты'), findsOneWidget);
 
-    // Tap percent helper on first category to auto-fill.
-    await tester.tap(find.text('10%').first);
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Подстановка: 10%'), findsWidgets);
+      // Delete saved budget.
+      await tester.scrollUntilVisible(
+        find.byTooltip('Удалить'),
+        200,
+        scrollable: financeScroll,
+      );
+      await tester.tap(find.byTooltip('Удалить').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Удалить'));
+      await tester.pumpAndSettle();
 
-    // Scroll down to the save button.
-    final saveButton = find.descendant(
-      of: find.byType(SalarySplitScreen),
-      matching: find.text('Сохранить'),
-    );
-    await tester.scrollUntilVisible(
-      saveButton,
-      500,
-      scrollable: financeScroll,
-    );
-    await tester.tap(saveButton);
-    await tester.pumpAndSettle();
-    expect(find.text('Сохраненные бюджеты'), findsOneWidget);
+      // Reset allocations.
+      await tester.scrollUntilVisible(
+        find.text('Сбросить значения'),
+        -300,
+        scrollable: financeScroll,
+      );
+      await tester.tap(find.text('Сбросить значения'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Сбросить'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Подстановка: —'), findsWidgets);
+    },
+  );
 
-    // Delete saved budget.
-    await tester.scrollUntilVisible(
-      find.byTooltip('Удалить'),
-      200,
-      scrollable: financeScroll,
-    );
-    await tester.tap(find.byTooltip('Удалить').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Удалить'));
-    await tester.pumpAndSettle();
-
-    // Reset allocations.
-    await tester.scrollUntilVisible(
-      find.text('Сбросить значения'),
-      -300,
-      scrollable: financeScroll,
-    );
-    await tester.tap(find.text('Сбросить значения'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Сбросить'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Подстановка: —'), findsWidgets);
-  });
-
-  testWidgets('Task edit: back button prompts on unsaved changes', (WidgetTester tester) async {
+  testWidgets('Task edit: back button prompts on unsaved changes', (
+    WidgetTester tester,
+  ) async {
     await pumpApp(tester);
 
     await tester.tap(find.text('Задачи'));
@@ -180,7 +190,9 @@ void main() {
     expect(find.text('Новая задача'), findsOneWidget);
   });
 
-  testWidgets('Tasks: long-term creation enables segmented toggle', (WidgetTester tester) async {
+  testWidgets('Tasks: long-term creation enables segmented toggle', (
+    WidgetTester tester,
+  ) async {
     await pumpApp(tester);
 
     await tester.tap(find.text('Задачи'));
@@ -203,7 +215,9 @@ void main() {
     expect(find.text('Цель'), findsOneWidget);
   });
 
-  testWidgets('Calendar: event time is displayed in day view', (WidgetTester tester) async {
+  testWidgets('Calendar: event time is displayed in day view', (
+    WidgetTester tester,
+  ) async {
     final appState = await pumpApp(tester);
 
     final now = DateTime.now();
@@ -235,8 +249,62 @@ void main() {
     expect(find.textContaining('09:00–09:30'), findsOneWidget);
   });
 
-  testWidgets('Home: tap day in mini calendar opens event creation',
-      (WidgetTester tester) async {
+  testWidgets('Habits: create daily habit and show it on home', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+
+    await tester.tap(find.text('Календарь'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Привычки'));
+    await tester.pumpAndSettle();
+    expect(find.text('Создать привычку'), findsOneWidget);
+
+    await tester.tap(find.text('Создать привычку'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byWidgetPredicate(
+        (w) => w is TextField && w.decoration?.labelText == 'Название привычки',
+      ),
+      'Вода',
+    );
+    await tester.tap(find.text('Сохранить'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Вода'), findsOneWidget);
+    expect(find.textContaining('Дней подряд:'), findsOneWidget);
+    expect(find.text('Сбросить все привычки'), findsOneWidget);
+
+    await tester.tap(find.text('Вода'));
+    await tester.pumpAndSettle();
+    expect(find.text('Редактирование привычки'), findsOneWidget);
+    await tester.enterText(
+      find.byWidgetPredicate(
+        (w) => w is TextField && w.decoration?.labelText == 'Название привычки',
+      ),
+      'Вода утром',
+    );
+    await tester.tap(find.text('Сохранить изменения'));
+    await tester.pumpAndSettle();
+    expect(find.text('Вода утром'), findsOneWidget);
+
+    await tester.tap(find.text('Главная'));
+    await tester.pumpAndSettle();
+    expect(find.text('Вода утром'), findsOneWidget);
+    expect(find.text('ДНЕЙ'), findsOneWidget);
+
+    await tester.tap(find.text('Календарь'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Сбросить все привычки'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Сбросить'));
+    await tester.pumpAndSettle();
+    expect(find.text('Привычек пока нет'), findsOneWidget);
+  });
+
+  testWidgets('Home: tap day in mini calendar opens event creation', (
+    WidgetTester tester,
+  ) async {
     await pumpApp(tester);
 
     final now = DateTime.now();

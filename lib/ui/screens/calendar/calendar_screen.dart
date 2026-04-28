@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import 'dart:math';
-
+import '../../../app_state.dart';
 import '../../../models/calendar_event.dart';
+import '../../../models/habit_item.dart';
 import '../../scope/app_state_scope.dart';
 import '../../widgets/realistic_time_picker_dialog.dart';
+
+enum _CalendarMode { events, habits }
 
 class CalendarScreen extends StatefulWidget {
   const CalendarScreen({super.key});
@@ -16,6 +18,7 @@ class CalendarScreen extends StatefulWidget {
 
 class _CalendarScreenState extends State<CalendarScreen> {
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
+  _CalendarMode _mode = _CalendarMode.events;
 
   String _dateKey(DateTime d) {
     final y = d.year.toString().padLeft(4, '0');
@@ -40,110 +43,137 @@ class _CalendarScreenState extends State<CalendarScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Row(
-              children: [
-                IconButton(
-                  onPressed: () {
-                    setState(() {
-                      _month = DateTime(_month.year, _month.month - 1);
-                    });
-                  },
-                  icon: const Icon(Icons.chevron_left),
+            child: SegmentedButton<_CalendarMode>(
+              segments: const [
+                ButtonSegment(
+                  value: _CalendarMode.events,
+                  label: Text('События'),
+                  icon: Icon(Icons.event_note),
                 ),
-                Expanded(
-                  child: Text(
-                    monthLabel,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                ),
-                IconButton(
-                  onPressed: () {
-                    setState(() {
-                      _month = DateTime(_month.year, _month.month + 1);
-                    });
-                  },
-                  icon: const Icon(Icons.chevron_right),
+                ButtonSegment(
+                  value: _CalendarMode.habits,
+                  label: Text('Привычки'),
+                  icon: Icon(Icons.track_changes),
                 ),
               ],
-            ),
-          ),
-          const SizedBox(height: 4),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: const [
-                _Weekday('Пн'),
-                _Weekday('Вт'),
-                _Weekday('Ср'),
-                _Weekday('Чт'),
-                _Weekday('Пт'),
-                _Weekday('Сб'),
-                _Weekday('Вс'),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 7,
-                mainAxisSpacing: 6,
-                crossAxisSpacing: 6,
-              ),
-              itemCount: totalCells,
-              itemBuilder: (context, i) {
-                final dayIndex = i - startWeekday + 1;
-                if (dayIndex < 1 || dayIndex > daysInMonth) {
-                  return const SizedBox.shrink();
-                }
-                final d = DateTime(_month.year, _month.month, dayIndex);
-                final key = _dateKey(d);
-                final hasEvents = appState.hasEventsForDateKey(key);
-                final isToday = DateTime.now().year == d.year &&
-                    DateTime.now().month == d.month &&
-                    DateTime.now().day == d.day;
-
-                return InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => CalendarDayScreen(date: d),
-                      ),
-                    );
-                  },
-                  child: Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: isToday
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(context).dividerColor,
-                      ),
-                      color: hasEvents
-                          ? Theme.of(context).colorScheme.primaryContainer
-                          : null,
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      '$dayIndex',
-                      style: TextStyle(
-                        fontWeight: hasEvents ? FontWeight.w700 : FontWeight.w500,
-                        color: hasEvents
-                            ? Theme.of(context).colorScheme.onPrimaryContainer
-                            : null,
-                      ),
-                    ),
-                  ),
-                );
+              selected: {_mode},
+              onSelectionChanged: (v) {
+                setState(() => _mode = v.first);
               },
             ),
           ),
-          const SizedBox(height: 24),
+          if (_mode == _CalendarMode.events) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Row(
+                children: [
+                  IconButton(
+                    onPressed: () {
+                      setState(() {
+                        _month = DateTime(_month.year, _month.month - 1);
+                      });
+                    },
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                  Expanded(
+                    child: Text(
+                      monthLabel,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () {
+                      setState(() {
+                        _month = DateTime(_month.year, _month.month + 1);
+                      });
+                    },
+                    icon: const Icon(Icons.chevron_right),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: const [
+                  _Weekday('Пн'),
+                  _Weekday('Вт'),
+                  _Weekday('Ср'),
+                  _Weekday('Чт'),
+                  _Weekday('Пт'),
+                  _Weekday('Сб'),
+                  _Weekday('Вс'),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 7,
+                  mainAxisSpacing: 6,
+                  crossAxisSpacing: 6,
+                ),
+                itemCount: totalCells,
+                itemBuilder: (context, i) {
+                  final dayIndex = i - startWeekday + 1;
+                  if (dayIndex < 1 || dayIndex > daysInMonth) {
+                    return const SizedBox.shrink();
+                  }
+                  final d = DateTime(_month.year, _month.month, dayIndex);
+                  final key = _dateKey(d);
+                  final hasEvents = appState.hasEventsForDateKey(key);
+                  final isToday =
+                      DateTime.now().year == d.year &&
+                      DateTime.now().month == d.month &&
+                      DateTime.now().day == d.day;
+
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => CalendarDayScreen(date: d),
+                        ),
+                      );
+                    },
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: isToday
+                              ? Theme.of(context).colorScheme.primary
+                              : Theme.of(context).dividerColor,
+                        ),
+                        color: hasEvents
+                            ? Theme.of(context).colorScheme.primaryContainer
+                            : null,
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        '$dayIndex',
+                        style: TextStyle(
+                          fontWeight: hasEvents
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: hasEvents
+                              ? Theme.of(context).colorScheme.onPrimaryContainer
+                              : null,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 24),
+          ] else
+            const _HabitsModeView(),
         ],
       ),
     );
@@ -160,6 +190,287 @@ class _Weekday extends StatelessWidget {
         label,
         textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.labelMedium,
+      ),
+    );
+  }
+}
+
+class _HabitsModeView extends StatelessWidget {
+  const _HabitsModeView();
+
+  @override
+  Widget build(BuildContext context) {
+    final appState = AppStateScope.of(context);
+    final habits = appState.habits;
+    final now = DateTime.now();
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FilledButton.icon(
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const HabitEditScreen()),
+              );
+            },
+            icon: const Icon(Icons.add),
+            label: const Text('Создать привычку'),
+          ),
+          const SizedBox(height: 12),
+          if (habits.isNotEmpty) ...[
+            OutlinedButton.icon(
+              onPressed: () async {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (dialogContext) => AlertDialog(
+                    title: const Text('Сбросить все привычки?'),
+                    content: const Text(
+                      'Все привычки будут удалены. Это действие нельзя отменить.',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(false),
+                        child: const Text('Отмена'),
+                      ),
+                      FilledButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(true),
+                        child: const Text('Сбросить'),
+                      ),
+                    ],
+                  ),
+                );
+                if (ok == true) {
+                  await appState.clearHabits();
+                }
+              },
+              icon: const Icon(Icons.delete_sweep_outlined),
+              label: const Text('Сбросить все привычки'),
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (habits.isEmpty)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.track_changes,
+                      size: 42,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Привычек пока нет',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Добавьте ежедневную привычку, и счётчик будет расти автоматически с даты старта.',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            ...habits.map(
+              (h) => Card(
+                child: ListTile(
+                  leading: CircleAvatar(child: Text('${h.daysCount(now)}')),
+                  title: Text(h.title),
+                  subtitle: Text(
+                    'Старт: ${_formatDateKey(h.startDateKey)}\nДней подряд: ${h.daysCount(now)}',
+                  ),
+                  isThreeLine: true,
+                  trailing: PopupMenuButton<String>(
+                    onSelected: (value) async {
+                      if (value == 'edit') {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => HabitEditScreen(habit: h),
+                          ),
+                        );
+                        return;
+                      }
+                      if (value == 'delete') {
+                        await _confirmDeleteHabit(context, appState, h);
+                      }
+                    },
+                    itemBuilder: (context) => const [
+                      PopupMenuItem(
+                        value: 'edit',
+                        child: Text('Редактировать'),
+                      ),
+                      PopupMenuItem(value: 'delete', child: Text('Удалить')),
+                    ],
+                  ),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => HabitEditScreen(habit: h),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  static String _formatDateKey(String key) {
+    final d = DateTime.tryParse(key);
+    if (d == null) return key;
+    return DateFormat('d MMMM yyyy', 'ru_RU').format(d);
+  }
+
+  static Future<void> _confirmDeleteHabit(
+    BuildContext context,
+    AppState appState,
+    HabitItem habit,
+  ) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Удалить привычку?'),
+        content: Text(habit.title),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Удалить'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await appState.deleteHabit(habit.id);
+    }
+  }
+}
+
+class HabitEditScreen extends StatefulWidget {
+  const HabitEditScreen({super.key, this.habit});
+
+  final HabitItem? habit;
+
+  @override
+  State<HabitEditScreen> createState() => _HabitEditScreenState();
+}
+
+class _HabitEditScreenState extends State<HabitEditScreen> {
+  final _title = TextEditingController();
+  DateTime _startDate = DateTime.now();
+
+  String _dateKey(DateTime d) {
+    final y = d.year.toString().padLeft(4, '0');
+    final m = d.month.toString().padLeft(2, '0');
+    final day = d.day.toString().padLeft(2, '0');
+    return '$y-$m-$day';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final habit = widget.habit;
+    if (habit != null) {
+      _title.text = habit.title;
+      final start = DateTime.tryParse(habit.startDateKey);
+      if (start != null) {
+        _startDate = DateTime(start.year, start.month, start.day);
+        return;
+      }
+    }
+    final now = DateTime.now();
+    _startDate = DateTime(now.year, now.month, now.day);
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final appState = AppStateScope.of(context);
+    final dateLabel = DateFormat('d MMMM yyyy', 'ru_RU').format(_startDate);
+    final existing = widget.habit;
+    final isEdit = existing != null;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(isEdit ? 'Редактирование привычки' : 'Новая привычка'),
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            TextField(
+              controller: _title,
+              textInputAction: TextInputAction.done,
+              decoration: const InputDecoration(
+                labelText: 'Название привычки',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final picked = await showDatePicker(
+                  context: context,
+                  initialDate: _startDate,
+                  firstDate: DateTime(2000),
+                  lastDate: DateTime(2100),
+                  locale: const Locale('ru', 'RU'),
+                );
+                if (picked == null) return;
+                setState(() {
+                  _startDate = DateTime(picked.year, picked.month, picked.day);
+                });
+              },
+              icon: const Icon(Icons.calendar_month),
+              label: Text('День начала: $dateLabel'),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () async {
+                final title = _title.text.trim();
+                if (title.isEmpty) return;
+                final nowMs = DateTime.now().millisecondsSinceEpoch;
+                await appState.upsertHabit(
+                  HabitItem(
+                    id: existing?.id ?? '$nowMs-${title.hashCode}',
+                    title: title,
+                    startDateKey: _dateKey(_startDate),
+                    createdAtMs: existing?.createdAtMs ?? nowMs,
+                  ),
+                );
+                if (!context.mounted) return;
+                final messenger = ScaffoldMessenger.of(context);
+                Navigator.of(context).pop();
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      isEdit
+                          ? 'Привычка обновлена'
+                          : 'Отличное начало: привычка создана. Маленький шаг каждый день.',
+                    ),
+                  ),
+                );
+              },
+              child: Text(isEdit ? 'Сохранить изменения' : 'Сохранить'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -197,7 +508,9 @@ class CalendarDayScreen extends StatelessWidget {
       ),
       body: SafeArea(
         child: events.isEmpty
-            ? const Center(child: Text('Событий нет. Нажмите + чтобы добавить.'))
+            ? const Center(
+                child: Text('Событий нет. Нажмите + чтобы добавить.'),
+              )
             : ListView.builder(
                 padding: const EdgeInsets.all(12),
                 itemCount: events.length,
@@ -246,7 +559,8 @@ class CalendarEventEditScreen extends StatefulWidget {
   final String? eventId;
 
   @override
-  State<CalendarEventEditScreen> createState() => _CalendarEventEditScreenState();
+  State<CalendarEventEditScreen> createState() =>
+      _CalendarEventEditScreenState();
 }
 
 class _CalendarEventEditScreenState extends State<CalendarEventEditScreen> {
@@ -355,7 +669,9 @@ class _CalendarEventEditScreenState extends State<CalendarEventEditScreen> {
                       if (picked == null) return;
                       setState(() => _start = picked);
                     },
-                    child: Text(_start == null ? 'Начало' : _formatTime(_start)!),
+                    child: Text(
+                      _start == null ? 'Начало' : _formatTime(_start)!,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -416,4 +732,3 @@ class _CalendarEventEditScreenState extends State<CalendarEventEditScreen> {
     );
   }
 }
-
