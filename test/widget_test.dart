@@ -49,7 +49,12 @@ void main() {
     // Salary split.
     await tester.tap(find.text('Финансы'));
     await tester.pumpAndSettle();
-    expect(find.text('Средства (ЗП)'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is TextField && w.decoration?.labelText == 'Средства',
+      ),
+      findsOneWidget,
+    );
 
     // Calendar.
     await tester.tap(find.text('Календарь'));
@@ -87,7 +92,12 @@ void main() {
 
     await tester.tap(find.text('Финансы'));
     await tester.pumpAndSettle();
-    expect(find.text('Средства (ЗП)'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is TextField && w.decoration?.labelText == 'Средства',
+      ),
+      findsOneWidget,
+    );
 
     // TabBarView adds a horizontal [Scrollable]; the salary list is vertical only.
     final financeScroll = find.descendant(
@@ -99,7 +109,7 @@ void main() {
 
     // Enter salary (editor becomes available immediately).
     final salaryField = find.byWidgetPredicate(
-      (w) => w is TextField && w.decoration?.labelText == 'Средства (ЗП)',
+      (w) => w is TextField && w.decoration?.labelText == 'Средства',
     );
     await tester.enterText(salaryField, '100000');
     await tester.pumpAndSettle();

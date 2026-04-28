@@ -157,7 +157,7 @@ class _SalarySplitScreenState extends State<SalarySplitScreen> {
               ThousandsSeparatorInputFormatter(),
             ],
             decoration: const InputDecoration(
-              labelText: 'Средства (ЗП)',
+              labelText: 'Средства',
               border: OutlineInputBorder(),
             ),
             onChanged: (s) async {

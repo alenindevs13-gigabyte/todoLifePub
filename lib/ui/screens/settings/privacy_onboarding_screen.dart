@@ -42,7 +42,7 @@ class PrivacyOnboardingScreen extends StatelessWidget {
                         onPressed: () async {
                           final ok = await showDialog<bool>(
                             context: context,
-                            builder: (context) => const _SetPinDialog(),
+                            builder: (_) => _SetPinDialog(appState: appState),
                           );
                           if (!context.mounted) return;
                           if (ok == true) {
@@ -82,7 +82,9 @@ class PrivacyOnboardingScreen extends StatelessWidget {
 }
 
 class _SetPinDialog extends StatefulWidget {
-  const _SetPinDialog();
+  const _SetPinDialog({required this.appState});
+
+  final AppState appState;
 
   @override
   State<_SetPinDialog> createState() => _SetPinDialogState();
@@ -102,7 +104,6 @@ class _SetPinDialogState extends State<_SetPinDialog> {
   }
 
   Future<void> _save() async {
-    final appState = AppStateScope.of(context);
     final a = _pin1.text.trim();
     final b = _pin2.text.trim();
     if (a.length < 4 || b.length < 4) {
@@ -118,12 +119,12 @@ class _SetPinDialogState extends State<_SetPinDialog> {
       _error = null;
     });
     try {
-      await appState.setAppPin(a);
+      await widget.appState.setAppPin(a);
       if (!mounted) return;
       setState(() => _busy = false);
       Navigator.of(context).pop(true);
     } catch (e, st) {
-      appState.recordError(e, st, context: 'set_pin_onboarding');
+      widget.appState.recordError(e, st, context: 'set_pin_onboarding');
       if (!mounted) return;
       setState(() {
         _busy = false;

@@ -61,7 +61,8 @@ class AppLockService {
     try {
       final supported = await _auth.isDeviceSupported();
       final canBiometric = await _auth.canCheckBiometrics;
-      return supported || canBiometric;
+      final enrolled = await _auth.getAvailableBiometrics();
+      return supported || canBiometric || enrolled.isNotEmpty;
     } catch (_) {
       return false;
     }
@@ -70,13 +71,27 @@ class AppLockService {
   Future<bool> authenticateWithDevice({
     String reason = 'Разблокировать приложение',
   }) async {
+    return _auth.authenticate(
+      localizedReason: reason,
+      biometricOnly: false,
+      sensitiveTransaction: false,
+      persistAcrossBackgrounding: true,
+    );
+  }
+
+  Future<bool> tryAuthenticateWithDevice({
+    String reason = 'Разблокировать приложение',
+    void Function(Object error, StackTrace stack)? onError,
+  }) async {
     try {
       return await _auth.authenticate(
         localizedReason: reason,
         biometricOnly: false,
+        sensitiveTransaction: false,
         persistAcrossBackgrounding: true,
       );
-    } catch (_) {
+    } catch (e, st) {
+      onError?.call(e, st);
       return false;
     }
   }

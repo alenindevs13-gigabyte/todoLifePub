@@ -221,13 +221,9 @@ class PrivacyScreen extends StatelessWidget {
           actions: [
             TextButton(
               onPressed: () {
-                // Privacy screen is opened via context.go('/settings/privacy'),
-                // so there's often nothing to pop. Fall back to settings root.
-                if (GoRouter.of(context).canPop()) {
-                  context.pop();
-                } else {
-                  context.go('/settings');
-                }
+                // This route is opened with go('/settings/privacy'), so always
+                // replace it with the settings tab instead of trying to pop.
+                context.go('/settings');
               },
               child: Text(isEn ? 'Close' : 'Закрыть'),
             ),
