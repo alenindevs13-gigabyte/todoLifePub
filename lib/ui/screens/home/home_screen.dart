@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../app_state.dart';
@@ -627,6 +628,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final selected = DateTime(_selected.year, _selected.month, _selected.day);
     final weekStart = _startOfWeek(_weekAnchor);
     final weekDays = List.generate(7, (i) => weekStart.add(Duration(days: i)));
+    final nextMonthStart =
+        DateTime(weekStart.year, weekStart.month + 1, 1);
     final selectedKey = _dateKey(selected);
     final selectedEvents = appState.eventsForDateKey(selectedKey);
     final activeHabits = appState.activeHabits;
@@ -711,14 +714,6 @@ class _HomeScreenState extends State<HomeScreen> {
                           habits: activeHabits,
                           onHide: (habit) async {
                             await appState.setHabitHiddenOnHome(habit.id, true);
-                            if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  context.strings.hiddenHabit(habit.title),
-                                ),
-                              ),
-                            );
                           },
                         ),
                       ),
@@ -729,16 +724,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         top: activeHabits.isEmpty ? 72 : 142,
                         child: _HiddenHabitsHandle(
                           onReveal: () async {
-                            final count = hiddenHomeHabits.length;
                             await appState.showHiddenHabitsOnHome();
-                            if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  context.strings.restoredHabits(count),
-                                ),
-                              ),
-                            );
                           },
                         ),
                       ),
@@ -781,6 +767,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         today: today,
                         selected: selected,
                         weekDays: weekDays,
+                        nextMonthStart: nextMonthStart,
                         hasEvents: (d) =>
                             appState.hasEventsForDateKey(_dateKey(d)),
                         onSelect: (d) async {
@@ -1098,6 +1085,7 @@ class _BottomCalendar extends StatelessWidget {
     required this.today,
     required this.selected,
     required this.weekDays,
+    required this.nextMonthStart,
     required this.hasEvents,
     required this.onSelect,
     required this.onPrevWeek,
@@ -1109,6 +1097,8 @@ class _BottomCalendar extends StatelessWidget {
   final DateTime today;
   final DateTime selected;
   final List<DateTime> weekDays;
+  /// Первый день месяца, следующего за месяцем понедельника видимой недели.
+  final DateTime nextMonthStart;
   final bool Function(DateTime) hasEvents;
   final ValueChanged<DateTime> onSelect;
   final VoidCallback onPrevWeek;
@@ -1119,10 +1109,10 @@ class _BottomCalendar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final locale = context.strings.isEn ? 'en_US' : 'ru_RU';
-    final dateText = DateFormat(
-      'd MMMM yyyy',
+    final nextMonthLabel = DateFormat(
+      'LLLL',
       locale,
-    ).format(selected).toUpperCase();
+    ).format(nextMonthStart).toUpperCase();
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
@@ -1151,14 +1141,33 @@ class _BottomCalendar extends StatelessWidget {
                 ),
               ),
               Expanded(
-                child: Text(
-                  dateText,
-                  textAlign: TextAlign.right,
-                  style: TextStyle(
-                    color: _homeForeground(context, alpha: 0.42),
-                    fontSize: 11,
-                    letterSpacing: 2.8,
-                    fontWeight: FontWeight.w500,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () {
+                      context.go('/calendar', extra: nextMonthStart);
+                    },
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(
+                      nextMonthLabel,
+                      textAlign: TextAlign.right,
+                      style: TextStyle(
+                        color: _homeForeground(context, alpha: 0.72),
+                        fontSize: 11,
+                        letterSpacing: 2.8,
+                        fontWeight: FontWeight.w600,
+                        decoration: TextDecoration.underline,
+                        decorationColor: _homeForeground(
+                          context,
+                          alpha: 0.4,
+                        ),
+                        decorationThickness: 1,
+                      ),
+                    ),
                   ),
                 ),
               ),

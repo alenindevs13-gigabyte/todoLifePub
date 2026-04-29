@@ -16,15 +16,28 @@ String _capitalize(String value) {
 }
 
 class CalendarScreen extends StatefulWidget {
-  const CalendarScreen({super.key});
+  const CalendarScreen({super.key, this.initialMonth});
+
+  /// Первый день месяца, который нужно показать при открытии (день игнорируется).
+  final DateTime? initialMonth;
 
   @override
   State<CalendarScreen> createState() => _CalendarScreenState();
 }
 
 class _CalendarScreenState extends State<CalendarScreen> {
-  DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
+  late DateTime _month;
   _CalendarMode _mode = _CalendarMode.events;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    final seed = widget.initialMonth;
+    _month = seed != null
+        ? DateTime(seed.year, seed.month)
+        : DateTime(now.year, now.month);
+  }
 
   String _dateKey(DateTime d) {
     final y = d.year.toString().padLeft(4, '0');

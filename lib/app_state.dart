@@ -8,6 +8,7 @@ import 'models/task_item.dart';
 import 'models/calendar_event.dart';
 import 'models/finance_drafts.dart';
 import 'models/habit_item.dart';
+import 'models/notification_alert_style.dart';
 import 'models/salary_split.dart';
 import 'services/user_storage.dart';
 import 'services/notifications_service.dart';
@@ -42,6 +43,9 @@ class AppState extends ChangeNotifier {
        _analytics = analytics ?? AnalyticsService(),
        _logs = logs ?? LogService(_storage),
        _bugReports = bugReports ?? BugReportService(_storage) {
+    _notificationAlertStyle = NotificationAlertStyle.fromStorage(
+      _storage.loadNotificationAlertStyleIndex(),
+    );
     _themeMode = _storage.loadTheme();
     _locale = _storage.loadLanguageCode() == 'en'
         ? const Locale('en', 'US')
@@ -74,6 +78,8 @@ class AppState extends ChangeNotifier {
   bool _firstStepsCompletionNotified = false;
   bool _habitHomeHintShown = false;
   bool _pendingHabitHomeHint = false;
+  NotificationAlertStyle _notificationAlertStyle =
+      NotificationAlertStyle.vibrationOnly;
   SalarySplitDraft _salarySplitDraft = const SalarySplitDraft(
     salary: 0,
     percents: {},
@@ -118,6 +124,28 @@ class AppState extends ChangeNotifier {
   List<ArchivedTaskItem> get archivedTasks => _archivedTasks;
   bool get taskArchiveCleanupEnabled => _taskArchiveCleanupEnabled;
   int get taskArchiveCleanupDays => _taskArchiveCleanupDays;
+  NotificationAlertStyle get notificationAlertStyle => _notificationAlertStyle;
+
+  Future<void> setNotificationAlertStyle(NotificationAlertStyle v) async {
+    if (_notificationAlertStyle == v) return;
+    _notificationAlertStyle = v;
+    await _storage.saveNotificationAlertStyleIndex(v.storageValue);
+    await _rescheduleAllCalendarNotifications();
+    notifyListeners();
+  }
+
+  Future<void> _rescheduleAllCalendarNotifications() async {
+    if (_notifications == null) return;
+    final isEn = _locale.languageCode == 'en';
+    for (final e in _calendarEvents) {
+      await _notifications!.scheduleOrUpdateForCalendarEvent(
+        e,
+        isEn: isEn,
+        alertStyle: _notificationAlertStyle,
+      );
+    }
+  }
+
   Future<bool?> notificationsEnabled() {
     final notifications = _notifications;
     if (notifications == null) return Future.value(null);
@@ -127,6 +155,7 @@ class AppState extends ChangeNotifier {
   Future<void> showTestNotification() async {
     await _notifications?.showTestNotification(
       isEn: _locale.languageCode == 'en',
+      alertStyle: _notificationAlertStyle,
     );
     await markFirstStepComplete(firstStepNotifications);
   }
@@ -326,6 +355,7 @@ class AppState extends ChangeNotifier {
     _showFinancePrivacyIntro = !_storage.loadFinancePrivacyIntroShown();
     _ready = true;
     await _maybeDeliverCrashApologyAfterColdStart();
+    await _rescheduleAllCalendarNotifications();
     // Best-effort anonymous app-open signal.
     // ignore: discarded_futures
     logAnalyticsEvent('app_open');
@@ -472,6 +502,7 @@ class AppState extends ChangeNotifier {
           body: t(
             'Мы получили технический отчёт о недавнем сбое. Если не было сети, отчёт будет отправлен при следующем подключении. Приносим извинения за неудобства — мы учтём сбой и продолжим улучшать todoLife.',
           ),
+          alertStyle: _notificationAlertStyle,
         );
       } else {
         _pendingCrashApologySnack = true;
@@ -626,6 +657,7 @@ class AppState extends ChangeNotifier {
     await _storage.saveFirstStepsCompletionNotified(true);
     await _notifications?.showFirstStepsCompleted(
       isEn: _locale.languageCode == 'en',
+      alertStyle: _notificationAlertStyle,
     );
   }
 
@@ -751,6 +783,7 @@ class AppState extends ChangeNotifier {
       day: today,
       tasks: _dailyTasks,
       isEn: _locale.languageCode == 'en',
+      alertStyle: _notificationAlertStyle,
     );
   }
 
@@ -1199,6 +1232,7 @@ class AppState extends ChangeNotifier {
     await _notifications?.scheduleOrUpdateForCalendarEvent(
       event,
       isEn: _locale.languageCode == 'en',
+      alertStyle: _notificationAlertStyle,
     );
     if (event.sourceType != 'task') {
       await markFirstStepComplete(firstStepCalendarEvent);
@@ -1235,6 +1269,7 @@ class AppState extends ChangeNotifier {
       await _notifications?.showHabitCreatedEncouragement(
         habit,
         isEn: _locale.languageCode == 'en',
+        alertStyle: _notificationAlertStyle,
       );
       await markFirstStepComplete(firstStepHabit);
     }

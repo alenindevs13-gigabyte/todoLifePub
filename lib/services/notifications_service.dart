@@ -9,6 +9,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../models/calendar_event.dart';
 import '../models/habit_item.dart';
+import '../models/notification_alert_style.dart';
 import '../models/task_item.dart';
 
 @pragma('vm:entry-point')
@@ -33,6 +34,64 @@ class NotificationsService {
     250,
     700,
   ]);
+
+  static AndroidNotificationDetails _androidDetails({
+    required NotificationAlertStyle alertStyle,
+    required String channelBaseId,
+    required String channelName,
+    required String channelDescription,
+    Int64List? strongVibrationPattern,
+    List<AndroidNotificationAction>? actions,
+    AndroidNotificationCategory? category,
+  }) {
+    final playSound = alertStyle != NotificationAlertStyle.vibrationOnly;
+    final enableVibration = alertStyle != NotificationAlertStyle.soundOnly;
+
+    final Importance importance;
+    final Priority priority;
+    final Int64List? vibrationPattern;
+
+    switch (alertStyle) {
+      case NotificationAlertStyle.vibrationOnly:
+        importance = Importance.max;
+        priority = Priority.high;
+        vibrationPattern =
+            enableVibration && strongVibrationPattern != null
+                ? strongVibrationPattern
+                : null;
+      case NotificationAlertStyle.vibrationAndSound:
+        importance = Importance.max;
+        priority = Priority.high;
+        vibrationPattern = null;
+      case NotificationAlertStyle.soundOnly:
+        importance = Importance.max;
+        priority = Priority.high;
+        vibrationPattern = null;
+      case NotificationAlertStyle.systemDefault:
+        importance = Importance.defaultImportance;
+        priority = Priority.defaultPriority;
+        vibrationPattern = null;
+    }
+
+    final channelId = '${channelBaseId}_${alertStyle.name}';
+
+    return AndroidNotificationDetails(
+      channelId,
+      channelName,
+      channelDescription: channelDescription,
+      importance: importance,
+      priority: priority,
+      playSound: playSound,
+      enableVibration: enableVibration,
+      vibrationPattern: vibrationPattern,
+      channelShowBadge: false,
+      actions: actions,
+      category: alertStyle == NotificationAlertStyle.systemDefault
+          ? null
+          : category,
+    );
+  }
+
   static const _habitEncouragements = <String>[
     'Маленький шаг каждый день.',
     'Отличное начало. Главное - регулярность.',
@@ -96,6 +155,7 @@ class NotificationsService {
     required DateTime day,
     required List<TaskItem> tasks,
     required bool isEn,
+    required NotificationAlertStyle alertStyle,
   }) async {
     if (kIsWeb) return;
     if (tasks.isEmpty) return;
@@ -115,15 +175,11 @@ class NotificationsService {
       if (extra > 0) (isEn ? '…and $extra more' : '…и ещё $extra'),
     ].join('\n');
 
-    final androidDetails = AndroidNotificationDetails(
-      'daily_tasks_summary',
-      'Daily tasks summary',
+    final androidDetails = _androidDetails(
+      alertStyle: alertStyle,
+      channelBaseId: 'daily_tasks_summary',
+      channelName: 'Daily tasks summary',
       channelDescription: 'Daily summary shown on first app open per day',
-      importance: Importance.max,
-      priority: Priority.high,
-      playSound: true,
-      enableVibration: true,
-      channelShowBadge: false,
       actions: [
         AndroidNotificationAction(
           'next',
@@ -147,19 +203,16 @@ class NotificationsService {
   Future<void> showHabitCreatedEncouragement(
     HabitItem habit, {
     required bool isEn,
+    required NotificationAlertStyle alertStyle,
   }) async {
     if (kIsWeb) return;
     if (habit.title.trim().isEmpty) return;
 
-    final androidDetails = AndroidNotificationDetails(
-      'habit_created_alerts_no_badge_v3',
-      'Habit encouragement',
+    final androidDetails = _androidDetails(
+      alertStyle: alertStyle,
+      channelBaseId: 'habit_created_alerts_no_badge_v3',
+      channelName: 'Habit encouragement',
       channelDescription: 'Encouragement shown after creating a new habit',
-      importance: Importance.max,
-      priority: Priority.high,
-      playSound: true,
-      enableVibration: true,
-      channelShowBadge: false,
     );
 
     final details = NotificationDetails(android: androidDetails);
@@ -185,17 +238,16 @@ class NotificationsService {
     return android?.areNotificationsEnabled();
   }
 
-  Future<void> showTestNotification({required bool isEn}) async {
+  Future<void> showTestNotification({
+    required bool isEn,
+    required NotificationAlertStyle alertStyle,
+  }) async {
     if (kIsWeb) return;
-    final androidDetails = AndroidNotificationDetails(
-      'notification_diagnostics',
-      'Notification diagnostics',
+    final androidDetails = _androidDetails(
+      alertStyle: alertStyle,
+      channelBaseId: 'notification_diagnostics',
+      channelName: 'Notification diagnostics',
       channelDescription: 'Test notification for notification diagnostics',
-      importance: Importance.max,
-      priority: Priority.high,
-      playSound: true,
-      enableVibration: true,
-      channelShowBadge: false,
     );
     await _plugin.show(
       id: _nextNotificationId(),
@@ -206,17 +258,16 @@ class NotificationsService {
     );
   }
 
-  Future<void> showFirstStepsCompleted({required bool isEn}) async {
+  Future<void> showFirstStepsCompleted({
+    required bool isEn,
+    required NotificationAlertStyle alertStyle,
+  }) async {
     if (kIsWeb) return;
-    final androidDetails = AndroidNotificationDetails(
-      'first_steps_completed',
-      'First steps completed',
+    final androidDetails = _androidDetails(
+      alertStyle: alertStyle,
+      channelBaseId: 'first_steps_completed',
+      channelName: 'First steps completed',
       channelDescription: 'Shown after completing quick start training',
-      importance: Importance.max,
-      priority: Priority.high,
-      playSound: true,
-      enableVibration: true,
-      channelShowBadge: false,
     );
     await _plugin.show(
       id: _nextNotificationId(),
@@ -233,17 +284,14 @@ class NotificationsService {
   Future<void> showCrashRecoveryApology({
     required String title,
     required String body,
+    required NotificationAlertStyle alertStyle,
   }) async {
     if (kIsWeb) return;
-    final androidDetails = AndroidNotificationDetails(
-      'crash_recovery',
-      'Recovering from errors',
+    final androidDetails = _androidDetails(
+      alertStyle: alertStyle,
+      channelBaseId: 'crash_recovery',
+      channelName: 'Recovering from errors',
       channelDescription: 'Informs you after an error report was saved or sent',
-      importance: Importance.high,
-      priority: Priority.high,
-      playSound: true,
-      enableVibration: true,
-      channelShowBadge: false,
     );
     await _plugin.show(
       id: _nextNotificationId(),
@@ -263,6 +311,7 @@ class NotificationsService {
   Future<void> scheduleOrUpdateForCalendarEvent(
     CalendarEvent e, {
     required bool isEn,
+    required NotificationAlertStyle alertStyle,
   }) async {
     if (kIsWeb) return;
     final scheduled = _scheduledDateTime(e);
@@ -282,6 +331,7 @@ class NotificationsService {
       title: e.title,
       body: notificationBody,
       isEn: isEn,
+      alertStyle: alertStyle,
     );
 
     final id = _stableId(e.id);
@@ -289,7 +339,10 @@ class NotificationsService {
     await _plugin.zonedSchedule(
       id: id,
       scheduledDate: tz.TZDateTime.from(scheduled, tz.local),
-      notificationDetails: _eventReminderDetails(isEn: isEn),
+      notificationDetails: _eventReminderDetails(
+        isEn: isEn,
+        alertStyle: alertStyle,
+      ),
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
       title: e.title,
       body: notificationBody,
@@ -319,12 +372,18 @@ class NotificationsService {
     if (payload == null) return;
     await _ensureTimezoneForBackground();
     final isEn = payload['isEn'] == true;
+    final alertStyle = NotificationAlertStyle.fromStorage(
+      payload['alertStyle'] is int ? payload['alertStyle'] as int : null,
+    );
     await plugin.zonedSchedule(
       id: id,
       scheduledDate: tz.TZDateTime.now(
         tz.local,
       ).add(const Duration(minutes: 5)),
-      notificationDetails: _eventReminderDetails(isEn: isEn),
+      notificationDetails: _eventReminderDetails(
+        isEn: isEn,
+        alertStyle: alertStyle,
+      ),
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
       title: payload['title']?.toString() ?? (isEn ? 'Event' : 'Событие'),
       body: payload['body']?.toString() ?? '',
@@ -357,18 +416,17 @@ class NotificationsService {
     return start.subtract(Duration(minutes: reminder));
   }
 
-  static NotificationDetails _eventReminderDetails({required bool isEn}) {
-    final androidDetails = AndroidNotificationDetails(
-      'calendar_event_reminders_v2_vibration_only',
-      'Calendar event reminders',
+  static NotificationDetails _eventReminderDetails({
+    required bool isEn,
+    required NotificationAlertStyle alertStyle,
+  }) {
+    final androidDetails = _androidDetails(
+      alertStyle: alertStyle,
+      channelBaseId: 'calendar_event_reminders_v3',
+      channelName: 'Calendar event reminders',
       channelDescription:
-          'Alarm-like calendar event reminders: vibration only, no sound',
-      importance: Importance.max,
-      priority: Priority.high,
-      playSound: false,
-      enableVibration: true,
-      vibrationPattern: _eventVibrationPattern,
-      channelShowBadge: false,
+          'Scheduled reminders for calendar events (behavior follows your alert style setting)',
+      strongVibrationPattern: _eventVibrationPattern,
       category: AndroidNotificationCategory.alarm,
       actions: [
         AndroidNotificationAction(
@@ -404,6 +462,7 @@ class NotificationsService {
     required String title,
     required String body,
     required bool isEn,
+    required NotificationAlertStyle alertStyle,
   }) {
     return jsonEncode({
       'type': _eventReminderPayloadType,
@@ -411,6 +470,7 @@ class NotificationsService {
       'title': title,
       'body': body,
       'isEn': isEn,
+      'alertStyle': alertStyle.storageValue,
     });
   }
 

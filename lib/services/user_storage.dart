@@ -27,6 +27,7 @@ class UserStorage {
   static const _kFirstStepsCompletionNotified =
       'first_steps_completion_notified_v1';
   static const _kHabitHomeHintShown = 'habit_home_hint_shown_v1';
+  static const _kNotificationAlertStyle = 'notification_alert_style_v1';
   static const _kTasksDaily = 'tasks_daily_v1';
   static const _kTasksLong = 'tasks_long_v1';
   static const _kTasksArchive = 'tasks_archive_v1';
@@ -141,6 +142,17 @@ class UserStorage {
   bool loadHabitHomeHintShown() => _p.getBool(_kHabitHomeHintShown) ?? false;
   Future<void> saveHabitHomeHintShown(bool v) =>
       _p.setBool(_kHabitHomeHintShown, v);
+
+  /// Индекс стиля оповещений 0..3 (только вибрация, вибрация+звук, только звук, как в системе).
+  /// По умолчанию 0 — прежнее поведение напоминаний без звука.
+  int loadNotificationAlertStyleIndex() {
+    final v = _p.getInt(_kNotificationAlertStyle);
+    if (v == null) return 0;
+    return v.clamp(0, 3);
+  }
+
+  Future<void> saveNotificationAlertStyleIndex(int v) =>
+      _p.setInt(_kNotificationAlertStyle, v.clamp(0, 3));
 
   Future<List<TaskItem>> loadTasks(TaskKind kind) async {
     final key = _tasksKey(kind);

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../l10n/app_strings.dart';
 import '../../../app_state.dart';
+import '../../../models/notification_alert_style.dart';
 import '../../../services/android_system_settings.dart';
 import '../../scope/app_state_scope.dart';
 import 'settings_section_back_button.dart';
@@ -128,6 +129,60 @@ class _NotificationDiagnosticsScreenState
               ),
             ),
             const SizedBox(height: 12),
+            ListenableBuilder(
+              listenable: appState,
+              builder: (context, _) {
+                return Card(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                        child: Text(
+                          context.tr('Стиль оповещений'),
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                        child: Text(
+                          context.tr(
+                            'Задаёт звук и вибрацию для напоминаний о событиях и остальных уведомлений приложения.',
+                          ),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                      for (var i = 0;
+                          i < NotificationAlertStyle.values.length;
+                          i++) ...[
+                        if (i > 0) const Divider(height: 1),
+                        ListTile(
+                          leading: Icon(
+                            appState.notificationAlertStyle ==
+                                    NotificationAlertStyle.values[i]
+                                ? Icons.radio_button_checked
+                                : Icons.radio_button_off_outlined,
+                          ),
+                          title: Text(
+                            _alertStyleLabel(
+                              context,
+                              NotificationAlertStyle.values[i],
+                            ),
+                          ),
+                          onTap: () {
+                            appState.setNotificationAlertStyle(
+                              NotificationAlertStyle.values[i],
+                            );
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: _sendingTest
                   ? null
@@ -167,5 +222,18 @@ class _NotificationDiagnosticsScreenState
         ),
       ),
     );
+  }
+}
+
+String _alertStyleLabel(BuildContext context, NotificationAlertStyle s) {
+  switch (s) {
+    case NotificationAlertStyle.vibrationOnly:
+      return context.tr('Только вибрация');
+    case NotificationAlertStyle.vibrationAndSound:
+      return context.tr('Вибрация и звук');
+    case NotificationAlertStyle.soundOnly:
+      return context.tr('Только звук');
+    case NotificationAlertStyle.systemDefault:
+      return context.tr('Как в системе');
   }
 }

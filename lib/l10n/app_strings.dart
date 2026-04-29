@@ -56,18 +56,6 @@ class AppStrings {
       ? '$kindLabel task, $reasonLabel'
       : '$kindLabel задача, $reasonLabel';
 
-  String hiddenHabit(String title) => isEn
-      ? 'Habit "$title" hidden from Home'
-      : 'Привычка "$title" скрыта с главного экрана';
-
-  String restoredHabits(int count) => isEn
-      ? (count == 1
-            ? 'Habit returned to Home'
-            : 'Habits returned to Home: $count')
-      : (count == 1
-            ? 'Привычка возвращена на главный экран'
-            : 'Привычки возвращены на главный экран: $count');
-
   String createEventDate(String formattedDate) =>
       isEn ? 'Date: $formattedDate' : formattedDate;
 
@@ -169,6 +157,13 @@ const _en = <String, String>{
       'Check that the system is not restricting the app in the background.',
   'Проверить уведомление': 'Check notification',
   'Тестовое уведомление отправлено': 'Test notification sent',
+  'Стиль оповещений': 'Alert style',
+  'Задаёт звук и вибрацию для напоминаний о событиях и остальных уведомлений приложения.':
+      'Sets sound and vibration for event reminders and other app notifications.',
+  'Только вибрация': 'Vibration only',
+  'Вибрация и звук': 'Vibration and sound',
+  'Только звук': 'Sound only',
+  'Как в системе': 'Like system defaults',
   'Не удалось открыть системный экран:': 'Could not open system screen:',
   'Назад': 'Back',
   'Тема': 'Theme',

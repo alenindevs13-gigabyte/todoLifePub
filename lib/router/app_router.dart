@@ -69,7 +69,19 @@ class AppRouter {
             routes: [
               GoRoute(
                 path: '/calendar',
-                builder: (context, state) => const CalendarScreen(),
+                builder: (context, state) {
+                  final extra = state.extra;
+                  DateTime? initial;
+                  if (extra is DateTime) {
+                    initial = DateTime(extra.year, extra.month);
+                  }
+                  return CalendarScreen(
+                    key: initial != null
+                        ? ValueKey('cal-open-${initial.year}-${initial.month}')
+                        : null,
+                    initialMonth: initial,
+                  );
+                },
               ),
             ],
           ),
