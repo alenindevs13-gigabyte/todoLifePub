@@ -14,6 +14,7 @@ class AppLockSettings {
   });
 
   final bool enabled;
+
   /// 0 = lock immediately on background.
   final int autoLockSeconds;
   final bool preventScreenshots;
@@ -36,7 +37,7 @@ class AppLockSettings {
 
 class AppLockService {
   AppLockService(this._storage, {LocalAuthentication? auth})
-      : _auth = auth ?? LocalAuthentication();
+    : _auth = auth ?? LocalAuthentication();
 
   final UserStorage _storage;
   final LocalAuthentication _auth;
@@ -70,10 +71,11 @@ class AppLockService {
 
   Future<bool> authenticateWithDevice({
     String reason = 'Разблокировать приложение',
+    bool biometricOnly = false,
   }) async {
     return _auth.authenticate(
       localizedReason: reason,
-      biometricOnly: false,
+      biometricOnly: biometricOnly,
       sensitiveTransaction: false,
       persistAcrossBackgrounding: true,
     );
@@ -81,12 +83,13 @@ class AppLockService {
 
   Future<bool> tryAuthenticateWithDevice({
     String reason = 'Разблокировать приложение',
+    bool biometricOnly = false,
     void Function(Object error, StackTrace stack)? onError,
   }) async {
     try {
       return await _auth.authenticate(
         localizedReason: reason,
-        biometricOnly: false,
+        biometricOnly: biometricOnly,
         sensitiveTransaction: false,
         persistAcrossBackgrounding: true,
       );
@@ -120,4 +123,3 @@ class AppLockService {
     return stored == hashPin(pin);
   }
 }
-

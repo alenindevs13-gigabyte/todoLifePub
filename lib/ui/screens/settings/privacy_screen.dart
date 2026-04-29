@@ -47,7 +47,7 @@ class PrivacyScreen extends StatelessWidget {
     final hasPin = await _ensurePinForBiometrics(context, appState);
     if (!context.mounted || !hasPin) return;
 
-    final ok = await appState.authenticateWithDevice();
+    final ok = await appState.authenticateWithDevice(biometricOnly: true);
     if (!context.mounted) return;
     if (!ok) {
       ScaffoldMessenger.of(context).showSnackBar(

@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'dart:convert';
 
+import '../models/archived_task_item.dart';
 import '../models/task_item.dart';
 import '../models/calendar_event.dart';
 import '../models/habit_item.dart';
@@ -21,7 +22,10 @@ class UserStorage {
   static const _kPrivacyOnboardingShown = 'privacy_onboarding_shown_v1';
   static const _kTasksDaily = 'tasks_daily_v1';
   static const _kTasksLong = 'tasks_long_v1';
+  static const _kTasksArchive = 'tasks_archive_v1';
   static const _kTasksDailyDate = 'tasks_daily_date_v1';
+  static const _kTaskArchiveCleanupEnabled = 'task_archive_cleanup_enabled_v1';
+  static const _kTaskArchiveCleanupDays = 'task_archive_cleanup_days_v1';
   static const _kDailySummaryShownDate = 'daily_summary_shown_date_v1';
   static const _kSalarySplitLastV3 = 'salary_split_last_v3';
   static const _kSalarySplitSavedV3 = 'salary_split_saved_v3';
@@ -107,10 +111,47 @@ class UserStorage {
     await _writeSensitive(_tasksKey(kind), raw);
   }
 
+  Future<List<ArchivedTaskItem>> loadArchivedTasks() async {
+    final raw = await _readSensitive(_kTasksArchive);
+    if (raw == null || raw.trim().isEmpty) return const [];
+    final decoded = jsonDecode(raw);
+    if (decoded is! List) return const [];
+    return decoded
+        .whereType<Map>()
+        .map(
+          (m) => ArchivedTaskItem.fromJson(
+            m.map((k, v) => MapEntry(k.toString(), v)),
+          ),
+        )
+        .where((t) => t.id.isNotEmpty && t.text.trim().isNotEmpty)
+        .toList(growable: false);
+  }
+
+  Future<void> saveArchivedTasks(List<ArchivedTaskItem> tasks) async {
+    final raw = jsonEncode(tasks.map((t) => t.toJson()).toList());
+    await _writeSensitive(_kTasksArchive, raw);
+  }
+
   DateTime? loadDailyTasksDate() {
     final raw = _p.getString(_kTasksDailyDate);
     if (raw == null || raw.trim().isEmpty) return null;
     return DateTime.tryParse(raw);
+  }
+
+  bool loadTaskArchiveCleanupEnabled() =>
+      _p.getBool(_kTaskArchiveCleanupEnabled) ?? false;
+  Future<void> saveTaskArchiveCleanupEnabled(bool v) =>
+      _p.setBool(_kTaskArchiveCleanupEnabled, v);
+
+  int loadTaskArchiveCleanupDays() {
+    final v = _p.getInt(_kTaskArchiveCleanupDays) ?? 10;
+    if (v == 20 || v == 30) return v;
+    return 10;
+  }
+
+  Future<void> saveTaskArchiveCleanupDays(int v) {
+    final normalized = v == 20 || v == 30 ? v : 10;
+    return _p.setInt(_kTaskArchiveCleanupDays, normalized);
   }
 
   Future<void> saveDailyTasksDate(DateTime d) async {
@@ -338,6 +379,7 @@ class UserStorage {
     const keys = <String>[
       _kTasksDaily,
       _kTasksLong,
+      _kTasksArchive,
       _kSalarySplitLast,
       _kSalarySplitLastV3,
       _kSalarySplitSaved,

@@ -16,6 +16,7 @@ import 'package:todolife/models/calendar_event.dart';
 import 'package:todolife/services/user_storage.dart';
 import 'package:todolife/ui/screens/finance/salary_split_screen.dart';
 import 'package:todolife/ui/screens/settings/settings_screen.dart';
+import 'package:todolife/ui/screens/tasks/task_list_screen.dart';
 
 void main() {
   Future<AppState> pumpApp(WidgetTester tester) async {
@@ -215,6 +216,61 @@ void main() {
     expect(find.text('Цель'), findsOneWidget);
   });
 
+  testWidgets('Tasks: completed daily task locks and can be archived', (
+    WidgetTester tester,
+  ) async {
+    final appState = await pumpApp(tester);
+
+    await appState.upsertTask(TaskKind.daily, text: 'Выпить воду');
+    final taskId = appState.tasks(TaskKind.daily).first.id;
+    await appState.toggleTaskDone(TaskKind.daily, taskId, true);
+    await appState.toggleTaskDone(TaskKind.daily, taskId, false);
+    expect(appState.tasks(TaskKind.daily).first.done, isTrue);
+
+    await tester.tap(find.text('Задачи'));
+    await tester.pumpAndSettle();
+    expect(find.text('Выпить воду'), findsOneWidget);
+    final checkbox = tester.widget<Checkbox>(find.byType(Checkbox).first);
+    expect(checkbox.onChanged, isNull);
+
+    await appState.archiveTask(TaskKind.daily, taskId, reason: 'manual_delete');
+    await tester.pumpAndSettle();
+    expect(appState.tasks(TaskKind.daily), isEmpty);
+    expect(appState.archivedTasks.single.text, 'Выпить воду');
+    expect(find.text('Архив'), findsOneWidget);
+  });
+
+  testWidgets('Tasks: overdue long task moves to archive on page open', (
+    WidgetTester tester,
+  ) async {
+    final appState = await pumpApp(tester);
+    final yesterday = DateTime.now().subtract(const Duration(days: 1));
+    final yesterdayKey =
+        '${yesterday.year.toString().padLeft(4, '0')}-${yesterday.month.toString().padLeft(2, '0')}-${yesterday.day.toString().padLeft(2, '0')}';
+
+    await appState.upsertTask(
+      TaskKind.long,
+      text: 'Просроченная цель',
+      deadlineDateKey: yesterdayKey,
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Задачи'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Просроченная долгосрочная задача перенесена в архив'),
+      findsOneWidget,
+    );
+    expect(appState.tasks(TaskKind.long), isEmpty);
+    expect(appState.archivedTasks.single.text, 'Просроченная цель');
+
+    await tester.tap(find.text('Архив'));
+    await tester.pumpAndSettle();
+    expect(find.text('Просроченная цель'), findsOneWidget);
+    expect(find.textContaining('просрочен дедлайн'), findsOneWidget);
+  });
+
   testWidgets('Calendar: event time is displayed in day view', (
     WidgetTester tester,
   ) async {
@@ -310,6 +366,10 @@ void main() {
     final now = DateTime.now();
     // Tap on today's day number in the mini week calendar.
     await tester.tap(find.text('${now.day}').first, warnIfMissed: false);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Создать событие?'), findsOneWidget);
+    await tester.tap(find.text('Да'));
     await tester.pumpAndSettle();
 
     expect(find.text('Новое событие'), findsOneWidget);

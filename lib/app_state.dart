@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'dart:convert';
 import 'dart:io';
 
+import 'models/archived_task_item.dart';
 import 'models/task_item.dart';
 import 'models/calendar_event.dart';
 import 'models/habit_item.dart';
@@ -29,7 +30,7 @@ class AppState extends ChangeNotifier {
        _bugReports = bugReports ?? BugReportService(_storage);
 
   final UserStorage _storage;
-  final NotificationsService? _notifications;
+  NotificationsService? _notifications;
   final AppLockService _appLock;
   final AnalyticsService _analytics;
   final LogService _logs;
@@ -41,6 +42,7 @@ class AppState extends ChangeNotifier {
 
   List<TaskItem> _dailyTasks = const [];
   List<TaskItem> _longTasks = const [];
+  List<ArchivedTaskItem> _archivedTasks = const [];
   List<CalendarEvent> _calendarEvents = const [];
   List<HabitItem> _habits = const [];
   SalarySplitDraft _salarySplitDraft = const SalarySplitDraft(
@@ -60,10 +62,13 @@ class AppState extends ChangeNotifier {
   );
 
   bool _locked = false;
+  bool _deviceAuthInProgress = false;
   DateTime? _lastBackgroundAt;
   bool _showPrivacyOnboarding = false;
   bool _consentCrashReports = false;
   bool _consentAnalytics = false;
+  bool _taskArchiveCleanupEnabled = false;
+  int _taskArchiveCleanupDays = 10;
   String _analyticsDay = '';
   Map<String, int> _analyticsCounters = const {};
 
@@ -76,6 +81,9 @@ class AppState extends ChangeNotifier {
   bool get consentCrashReportsEnabled => _consentCrashReports;
   bool get consentAnalyticsEnabled => _consentAnalytics;
   List<LogEntry> get recentLogs => _logs.snapshot();
+  List<ArchivedTaskItem> get archivedTasks => _archivedTasks;
+  bool get taskArchiveCleanupEnabled => _taskArchiveCleanupEnabled;
+  int get taskArchiveCleanupDays => _taskArchiveCleanupDays;
 
   List<TaskItem> tasks(TaskKind kind) {
     switch (kind) {
@@ -86,6 +94,10 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  void setNotificationsService(NotificationsService? notifications) {
+    _notifications = notifications;
+  }
+
   Future<void> ensureDailyTasksFresh() async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -94,13 +106,30 @@ class AppState extends ChangeNotifier {
         ? null
         : DateTime(last.year, last.month, last.day);
     if (lastDay == null || lastDay.isBefore(today)) {
-      // New day: переносим незавершённые задачи на сегодня (выполненные убираем).
+      // New day: переносим незавершённые задачи на сегодня, выполненные архивируем.
+      final archivedAtMs = today.millisecondsSinceEpoch;
+      final completed = _dailyTasks
+          .where((t) => t.done && t.id.isNotEmpty)
+          .map(
+            (t) => ArchivedTaskItem.fromTask(
+              task: t,
+              kind: TaskKind.daily,
+              archivedAtMs: archivedAtMs,
+              reason: 'daily_completed',
+            ),
+          )
+          .toList(growable: false);
       final carried = _dailyTasks
           .where((t) => !t.done && t.id.isNotEmpty)
           .toList(growable: false);
       _dailyTasks = carried;
+      if (completed.isNotEmpty) {
+        _archivedTasks = _mergeArchived(completed, _archivedTasks);
+        await _storage.saveArchivedTasks(_archivedTasks);
+      }
       await _storage.saveTasks(TaskKind.daily, _dailyTasks);
       await _storage.saveDailyTasksDate(today);
+      await _cleanupArchiveIfNeeded(now: today);
       notifyListeners();
     }
   }
@@ -128,6 +157,10 @@ class AppState extends ChangeNotifier {
     _locked = _lockSettings.enabled && await appLockHasPin();
     _dailyTasks = await _storage.loadTasks(TaskKind.daily);
     _longTasks = await _storage.loadTasks(TaskKind.long);
+    _archivedTasks = await _storage.loadArchivedTasks();
+    _taskArchiveCleanupEnabled = _storage.loadTaskArchiveCleanupEnabled();
+    _taskArchiveCleanupDays = _storage.loadTaskArchiveCleanupDays();
+    await _cleanupArchiveIfNeeded();
     _calendarEvents = await _storage.loadCalendarEvents();
     _habits = await _storage.loadHabits();
     await ensureDailyTasksFresh();
@@ -305,6 +338,25 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setTaskArchiveCleanupEnabled(bool v) async {
+    _taskArchiveCleanupEnabled = v;
+    await _storage.saveTaskArchiveCleanupEnabled(v);
+    if (v) {
+      await _cleanupArchiveIfNeeded();
+    }
+    notifyListeners();
+  }
+
+  Future<void> setTaskArchiveCleanupDays(int days) async {
+    final normalized = days == 20 || days == 30 ? days : 10;
+    _taskArchiveCleanupDays = normalized;
+    await _storage.saveTaskArchiveCleanupDays(normalized);
+    if (_taskArchiveCleanupEnabled) {
+      await _cleanupArchiveIfNeeded();
+    }
+    notifyListeners();
+  }
+
   Future<void> updateLockSettings(AppLockSettings s) async {
     final wasEnabled = _lockSettings.enabled;
     _lockSettings = s;
@@ -325,12 +377,22 @@ class AppState extends ChangeNotifier {
   Future<void> setAppPin(String pin) => _appLock.setPin(pin);
   Future<void> clearAppPin() => _appLock.clearPin();
   Future<bool> verifyAppPin(String pin) => _appLock.verifyPin(pin);
-  Future<bool> authenticateWithDevice() => _appLock.tryAuthenticateWithDevice(
-    onError: (e, st) => recordError(e, st, context: 'device_auth'),
-  );
+  Future<bool> authenticateWithDevice({bool biometricOnly = false}) async {
+    _deviceAuthInProgress = true;
+    try {
+      return await _appLock.tryAuthenticateWithDevice(
+        biometricOnly: biometricOnly,
+        onError: (e, st) => recordError(e, st, context: 'device_auth'),
+      );
+    } finally {
+      _deviceAuthInProgress = false;
+    }
+  }
+
   Future<bool> deviceAuthAvailable() => _appLock.deviceAuthAvailable();
 
   void onAppBackgrounded() {
+    if (_deviceAuthInProgress) return;
     if (!_lockSettings.enabled) return;
     _lastBackgroundAt = DateTime.now();
     if (_lockSettings.autoLockSeconds == 0) {
@@ -347,6 +409,7 @@ class AppState extends ChangeNotifier {
   }
 
   void onAppResumed() {
+    if (_deviceAuthInProgress) return;
     if (!_lockSettings.enabled) return;
     final bg = _lastBackgroundAt;
     // Cold-start locking is handled in init() and when enabling the feature.
@@ -388,10 +451,90 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> toggleTaskDone(TaskKind kind, String id, bool done) async {
+    final existing = tasks(kind).where((t) => t.id == id).toList();
+    if (kind == TaskKind.daily && existing.isNotEmpty && existing.first.done) {
+      return;
+    }
     final updated = tasks(kind)
         .map((t) => t.id == id ? t.copyWith(done: done) : t)
         .toList(growable: false);
     await _setTasks(kind, updated);
+  }
+
+  Future<void> archiveTask(
+    TaskKind kind,
+    String id, {
+    String reason = 'manual',
+  }) async {
+    final list = tasks(kind);
+    final task = list.where((t) => t.id == id).toList();
+    if (task.isEmpty) return;
+    final archived = ArchivedTaskItem.fromTask(
+      task: task.first,
+      kind: kind,
+      archivedAtMs: DateTime.now().millisecondsSinceEpoch,
+      reason: reason,
+    );
+    _archivedTasks = _mergeArchived([archived], _archivedTasks);
+    await _storage.saveArchivedTasks(_archivedTasks);
+    if (kind == TaskKind.long) {
+      await _deleteCalendarEventsForTask(id);
+    }
+    await _setTasks(
+      kind,
+      list.where((t) => t.id != id).toList(growable: false),
+    );
+    await _cleanupArchiveIfNeeded();
+  }
+
+  Future<void> deleteArchivedTask(String id) async {
+    _archivedTasks = _archivedTasks
+        .where((t) => t.id != id)
+        .toList(growable: false);
+    await _storage.saveArchivedTasks(_archivedTasks);
+    notifyListeners();
+  }
+
+  Future<List<ArchivedTaskItem>> archiveOverdueLongTasks() async {
+    final today = DateTime.now();
+    final todayDay = DateTime(today.year, today.month, today.day);
+    final overdue = <TaskItem>[];
+    for (final task in _longTasks) {
+      final key = task.deadlineDateKey;
+      if (key == null || key.trim().isEmpty) continue;
+      final deadline = DateTime.tryParse(key);
+      if (deadline == null) continue;
+      final deadlineDay = DateTime(deadline.year, deadline.month, deadline.day);
+      if (todayDay.isAfter(deadlineDay)) {
+        overdue.add(task);
+      }
+    }
+    if (overdue.isEmpty) return const [];
+
+    final archivedAtMs = DateTime.now().millisecondsSinceEpoch;
+    final archived = overdue
+        .map(
+          (task) => ArchivedTaskItem.fromTask(
+            task: task,
+            kind: TaskKind.long,
+            archivedAtMs: archivedAtMs,
+            reason: 'long_overdue',
+          ),
+        )
+        .toList(growable: false);
+    final overdueIds = overdue.map((t) => t.id).toSet();
+    for (final id in overdueIds) {
+      await _deleteCalendarEventsForTask(id);
+    }
+    _longTasks = _longTasks
+        .where((task) => !overdueIds.contains(task.id))
+        .toList(growable: false);
+    _archivedTasks = _mergeArchived(archived, _archivedTasks);
+    await _storage.saveTasks(TaskKind.long, _longTasks);
+    await _storage.saveArchivedTasks(_archivedTasks);
+    await _cleanupArchiveIfNeeded();
+    notifyListeners();
+    return archived;
   }
 
   Future<void> deleteTask(TaskKind kind, String id) async {
@@ -405,14 +548,10 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> clearTasks(TaskKind kind) async {
-    if (kind == TaskKind.long) {
-      // Remove calendar events bound to long-term tasks.
-      final ids = tasks(kind).map((t) => t.id).toList(growable: false);
-      for (final id in ids) {
-        await _deleteCalendarEventsForTask(id);
-      }
+    final ids = tasks(kind).map((t) => t.id).toList(growable: false);
+    for (final id in ids) {
+      await archiveTask(kind, id, reason: 'manual_clear');
     }
-    await _setTasks(kind, const []);
   }
 
   Future<void> upsertTask(
@@ -639,6 +778,9 @@ class AppState extends ChangeNotifier {
       'exportedAtMs': DateTime.now().millisecondsSinceEpoch,
       'dailyTasks': _dailyTasks.map((t) => t.toJson()).toList(),
       'longTasks': _longTasks.map((t) => t.toJson()).toList(),
+      'archivedTasks': _archivedTasks.map((t) => t.toJson()).toList(),
+      'taskArchiveCleanupEnabled': _taskArchiveCleanupEnabled,
+      'taskArchiveCleanupDays': _taskArchiveCleanupDays,
       'calendarEvents': _calendarEvents.map((e) => e.toJson()).toList(),
       'habits': _habits.map((h) => h.toJson()).toList(),
       'salarySplitDraft': _salarySplitDraft.toJson(),
@@ -651,6 +793,7 @@ class AppState extends ChangeNotifier {
     await _storage.wipeAllUserData();
     _dailyTasks = const [];
     _longTasks = const [];
+    _archivedTasks = const [];
     _calendarEvents = const [];
     _habits = const [];
     _salarySplitDraft = const SalarySplitDraft(
@@ -730,5 +873,35 @@ class AppState extends ChangeNotifier {
     _habits = const [];
     await _storage.saveHabits(_habits);
     notifyListeners();
+  }
+
+  List<ArchivedTaskItem> _mergeArchived(
+    List<ArchivedTaskItem> incoming,
+    List<ArchivedTaskItem> existing,
+  ) {
+    final incomingKeys = incoming
+        .map((t) => '${t.kind.routeSegment}:${t.id}')
+        .toSet();
+    final retained = existing
+        .where((t) => !incomingKeys.contains('${t.kind.routeSegment}:${t.id}'))
+        .toList(growable: false);
+    return [...incoming, ...retained];
+  }
+
+  Future<void> _cleanupArchiveIfNeeded({DateTime? now}) async {
+    if (!_taskArchiveCleanupEnabled) return;
+    final current = now ?? DateTime.now();
+    final cutoff = DateTime(
+      current.year,
+      current.month,
+      current.day,
+    ).subtract(Duration(days: _taskArchiveCleanupDays));
+    final cutoffMs = cutoff.millisecondsSinceEpoch;
+    final next = _archivedTasks
+        .where((t) => t.archivedAtMs >= cutoffMs)
+        .toList(growable: false);
+    if (next.length == _archivedTasks.length) return;
+    _archivedTasks = next;
+    await _storage.saveArchivedTasks(_archivedTasks);
   }
 }

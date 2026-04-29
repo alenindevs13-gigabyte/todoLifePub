@@ -684,6 +684,28 @@ class _HomeScreenState extends State<HomeScreen> {
                             _selected = d;
                             _weekAnchor = _startOfWeek(d);
                           });
+                          final create = await showDialog<bool>(
+                            context: context,
+                            builder: (dialogContext) => AlertDialog(
+                              title: const Text('Создать событие?'),
+                              content: Text(
+                                DateFormat('d MMMM yyyy', 'ru_RU').format(d),
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () =>
+                                      Navigator.of(dialogContext).pop(false),
+                                  child: const Text('Отмена'),
+                                ),
+                                FilledButton(
+                                  onPressed: () =>
+                                      Navigator.of(dialogContext).pop(true),
+                                  child: const Text('Да'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (create != true || !context.mounted) return;
                           await Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) => CalendarEventEditScreen(date: d),

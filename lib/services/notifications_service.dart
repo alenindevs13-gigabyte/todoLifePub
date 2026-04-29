@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
@@ -12,6 +14,19 @@ class NotificationsService {
   NotificationsService(this._plugin);
 
   final FlutterLocalNotificationsPlugin _plugin;
+  final Random _random = Random();
+  static const _habitEncouragements = <String>[
+    'Маленький шаг каждый день.',
+    'Отличное начало. Главное - регулярность.',
+    'Сегодня ты уже сделал выбор в пользу себя.',
+    'Пусть эта привычка станет тихой силой.',
+    'Один день за раз - так строится результат.',
+    'Начало положено. Завтра будет проще повторить.',
+    'Стабильность начинается с первого шага.',
+    'Ты задал направление. Держим темп.',
+    'Каждая привычка - инвестиция в будущего себя.',
+    'Пусть прогресс будет спокойным и ежедневным.',
+  ];
 
   static Future<NotificationsService> createAndInit() async {
     final plugin = FlutterLocalNotificationsPlugin();
@@ -78,6 +93,7 @@ class NotificationsService {
       priority: Priority.high,
       playSound: true,
       enableVibration: true,
+      channelShowBadge: false,
       actions: const [
         AndroidNotificationAction(
           'next',
@@ -103,20 +119,23 @@ class NotificationsService {
     if (habit.title.trim().isEmpty) return;
 
     final androidDetails = AndroidNotificationDetails(
-      'habit_created',
+      'habit_created_no_badge_v2',
       'Habit encouragement',
       channelDescription: 'Encouragement shown after creating a new habit',
       importance: Importance.max,
       priority: Priority.high,
       playSound: true,
       enableVibration: true,
+      channelShowBadge: false,
     );
 
     final details = NotificationDetails(android: androidDetails);
+    final encouragement =
+        _habitEncouragements[_random.nextInt(_habitEncouragements.length)];
     await _plugin.show(
       id: _stableId('habit_created:${habit.id}'),
       title: 'Отличное начало',
-      body: 'Привычка "${habit.title}" создана. Маленький шаг каждый день.',
+      body: 'Привычка "${habit.title}" создана. $encouragement',
       notificationDetails: details,
       payload: habit.id,
     );
@@ -143,6 +162,7 @@ class NotificationsService {
       priority: Priority.high,
       playSound: true,
       enableVibration: true,
+      channelShowBadge: false,
     );
 
     final details = NotificationDetails(android: androidDetails);

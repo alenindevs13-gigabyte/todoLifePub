@@ -18,9 +18,9 @@ class SettingsScreen extends StatelessWidget {
         children: [
           Text(
             isEn ? 'Settings' : 'Настройки',
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 12),
           Card(
@@ -34,8 +34,8 @@ class SettingsScreen extends StatelessWidget {
                     child: Text(
                       isEn ? 'Theme' : 'Тема',
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   SegmentedButton<ThemeMode>(
@@ -70,8 +70,8 @@ class SettingsScreen extends StatelessWidget {
                     child: Text(
                       isEn ? 'Language' : 'Язык',
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   SegmentedButton<String>(
@@ -80,7 +80,8 @@ class SettingsScreen extends StatelessWidget {
                       ButtonSegment(value: 'en', label: Text('EN')),
                     ],
                     selected: {isEn ? 'en' : 'ru'},
-                    onSelectionChanged: (v) => appState.setLanguageCode(v.first),
+                    onSelectionChanged: (v) =>
+                        appState.setLanguageCode(v.first),
                   ),
                 ],
               ),
@@ -104,9 +105,78 @@ class SettingsScreen extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(height: 12),
+          Card(
+            child: Column(
+              children: [
+                SwitchListTile(
+                  secondary: const Icon(Icons.auto_delete_outlined),
+                  title: Text(
+                    isEn ? 'Archive cleanup' : 'Очистка архива задач',
+                  ),
+                  subtitle: Text(
+                    appState.taskArchiveCleanupEnabled
+                        ? (isEn
+                              ? 'Delete archived tasks after ${appState.taskArchiveCleanupDays} days'
+                              : 'Удалять задачи из архива через ${appState.taskArchiveCleanupDays} дней')
+                        : (isEn
+                              ? 'Off: archive is kept until manual deletion'
+                              : 'Выключено: архив хранится до ручного удаления'),
+                  ),
+                  value: appState.taskArchiveCleanupEnabled,
+                  onChanged: (v) => appState.setTaskArchiveCleanupEnabled(v),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  enabled: appState.taskArchiveCleanupEnabled,
+                  leading: const Icon(Icons.schedule_outlined),
+                  title: Text(isEn ? 'Cleanup period' : 'Срок очистки архива'),
+                  subtitle: Text(
+                    isEn
+                        ? '${appState.taskArchiveCleanupDays} days'
+                        : '${appState.taskArchiveCleanupDays} дней',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: !appState.taskArchiveCleanupEnabled
+                      ? null
+                      : () async {
+                          final selected = await showModalBottomSheet<int>(
+                            context: context,
+                            builder: (context) => SafeArea(
+                              child: ListView(
+                                shrinkWrap: true,
+                                children: [
+                                  ListTile(
+                                    title: Text(
+                                      isEn
+                                          ? 'Cleanup period'
+                                          : 'Срок очистки архива',
+                                    ),
+                                  ),
+                                  for (final days in const [10, 20, 30])
+                                    RadioListTile<int>(
+                                      value: days,
+                                      groupValue:
+                                          appState.taskArchiveCleanupDays,
+                                      title: Text(
+                                        isEn ? '$days days' : '$days дней',
+                                      ),
+                                      onChanged: (v) =>
+                                          Navigator.of(context).pop(v),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          );
+                          if (selected == null) return;
+                          await appState.setTaskArchiveCleanupDays(selected);
+                        },
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
 }
-

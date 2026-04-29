@@ -29,12 +29,7 @@ Future<void> main() async {
     SharedPreferencesWindows.registerWith();
   }
   final storage = await UserStorage.open();
-  NotificationsService? notifications;
-  // Notifications are implemented only for Android (per spec).
-  if (!kIsWeb && Platform.isAndroid) {
-    notifications = await NotificationsService.createAndInit();
-  }
-  final appState = AppState(storage, notifications: notifications);
+  final appState = AppState(storage);
 
   FlutterError.onError = (details) {
     FlutterError.presentError(details);
@@ -46,12 +41,19 @@ Future<void> main() async {
     return false; // keep default behavior
   };
 
+  runApp(MyApp(appState: appState));
+
+  NotificationsService? notifications;
+  // Notifications are implemented only for Android (per spec).
+  if (!kIsWeb && Platform.isAndroid) {
+    notifications = await NotificationsService.createAndInit();
+  }
+  appState.setNotificationsService(notifications);
+
   await appState.init();
 
   // Android privacy hardening: prevent screenshots if enabled.
   await AndroidSecureScreen.setSecure(appState.lockSettings.preventScreenshots);
-
-  runApp(MyApp(appState: appState));
 }
 
 class MyApp extends StatefulWidget {
@@ -66,11 +68,13 @@ class MyApp extends StatefulWidget {
 class _MyAppState extends State<MyApp> {
   late final AppRouter _appRouter = AppRouter(widget.appState);
   AppLifecycleState? _lifecycle;
-  late final _LifecycleObserver _observer =
-      _LifecycleObserver(widget.appState, onState: (s) {
-        if (!mounted) return;
-        setState(() => _lifecycle = s);
-      });
+  late final _LifecycleObserver _observer = _LifecycleObserver(
+    widget.appState,
+    onState: (s) {
+      if (!mounted) return;
+      setState(() => _lifecycle = s);
+    },
+  );
 
   @override
   void initState() {
@@ -107,25 +111,22 @@ class _MyAppState extends State<MyApp> {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
-          supportedLocales: const [
-            Locale('ru', 'RU'),
-            Locale('en', 'US'),
-          ],
+          supportedLocales: const [Locale('ru', 'RU'), Locale('en', 'US')],
           locale: widget.appState.locale,
           routerConfig: _appRouter.router,
           builder: (context, child) {
-            final locked = widget.appState.lockSettings.enabled && widget.appState.locked;
+            final locked =
+                widget.appState.lockSettings.enabled && widget.appState.locked;
             // When app is backgrounded/inactive, cover UI to hide it in app switcher.
-            final shouldObscure = _lifecycle == AppLifecycleState.inactive ||
+            final shouldObscure =
+                _lifecycle == AppLifecycleState.inactive ||
                 _lifecycle == AppLifecycleState.paused;
             final showOnboarding = widget.appState.showPrivacyOnboarding;
             return Stack(
               children: [
                 if (child != null) child,
                 if (shouldObscure)
-                  const Positioned.fill(
-                    child: ColoredBox(color: Colors.black),
-                  ),
+                  const Positioned.fill(child: ColoredBox(color: Colors.black)),
                 if (showOnboarding)
                   Positioned.fill(
                     child: AppStateScope(
@@ -159,7 +160,8 @@ class _HeartbeatLoadingScreen extends StatefulWidget {
   const _HeartbeatLoadingScreen();
 
   @override
-  State<_HeartbeatLoadingScreen> createState() => _HeartbeatLoadingScreenState();
+  State<_HeartbeatLoadingScreen> createState() =>
+      _HeartbeatLoadingScreenState();
 }
 
 class _HeartbeatLoadingScreenState extends State<_HeartbeatLoadingScreen>
@@ -195,7 +197,10 @@ class _HeartbeatLoadingScreenState extends State<_HeartbeatLoadingScreen>
               scale: scale,
               child: CustomPaint(
                 size: const Size.square(92),
-                painter: _HeartbeatRingPainter(progress: _controller.value, beat: beat),
+                painter: _HeartbeatRingPainter(
+                  progress: _controller.value,
+                  beat: beat,
+                ),
               ),
             );
           },
