@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Matches lib/ui/theme/app_theme.dart ColorScheme.surface (light). -->
+    <color name="todolife_window_background">#FFEDEDE9</color>
+</resources>

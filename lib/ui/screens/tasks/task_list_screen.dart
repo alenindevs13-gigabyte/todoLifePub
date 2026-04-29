@@ -171,14 +171,14 @@ class _TasksScreenState extends State<TasksScreen> {
         ? _todayLabel(context)
         : kind.localizedLabel(context);
 
-    return SafeArea(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        floatingActionButton: FloatingActionButton(
-          onPressed: _openAddMenu,
-          child: const Icon(Icons.add),
-        ),
-        body: CustomScrollView(
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      floatingActionButton: FloatingActionButton(
+        onPressed: _openAddMenu,
+        child: const Icon(Icons.add),
+      ),
+      body: SafeArea(
+        child: CustomScrollView(
           slivers: [
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),

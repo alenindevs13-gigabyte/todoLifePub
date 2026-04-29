@@ -11,7 +11,6 @@ import '../../../services/android_secure_screen.dart';
 import '../../../services/app_lock_service.dart';
 import '../../../services/bug_report_service.dart';
 import '../../../app_state.dart';
-import '../finance/finance_privacy_intro_screen.dart';
 import '../tasks/task_list_screen.dart';
 import 'settings_section_back_button.dart';
 
@@ -383,8 +382,8 @@ class PrivacyScreen extends StatelessWidget {
             : 'Сообщения в поддержку пока не поддерживаются на этой платформе.';
       case BugReportSendStatus.unauthorized:
         return isEn
-            ? 'Support key was rejected.'
-            : 'Сервер не принял ключ поддержки.';
+            ? 'Support key was rejected. Add BUGREPORT_API_KEY (or SUPPORT_API_KEY) to your build.'
+            : 'Сервер не принял ключ. Добавьте BUGREPORT_API_KEY (или SUPPORT_API_KEY) при сборке.';
       case BugReportSendStatus.serverError:
         final suffix = statusCode == null ? '' : ' ($statusCode)';
         return isEn
@@ -415,8 +414,8 @@ class PrivacyScreen extends StatelessWidget {
         return isEn ? 'Bug report sent' : 'Баг-репорт отправлен';
       case BugReportSendStatus.endpointMissing:
         return isEn
-            ? 'Bug report server is not configured. Start the app with BUGREPORT_ENDPOINT and BUGREPORT_API_KEY.'
-            : 'Сервер баг-репортов не настроен. Запустите приложение с BUGREPORT_ENDPOINT и BUGREPORT_API_KEY.';
+            ? 'Bug report server is not configured. Set BUGREPORT_ENDPOINT.'
+            : 'Сервер баг-репортов не настроен. Укажите BUGREPORT_ENDPOINT при сборке.';
       case BugReportSendStatus.invalidEndpoint:
         return isEn
             ? 'Bug report endpoint is invalid. Check BUGREPORT_ENDPOINT.'
@@ -427,8 +426,8 @@ class PrivacyScreen extends StatelessWidget {
             : 'Баг-репорты пока не поддерживаются на этой платформе.';
       case BugReportSendStatus.unauthorized:
         return isEn
-            ? 'Bug report key was rejected. Check BUGREPORT_API_KEY.'
-            : 'Сервер не принял ключ баг-репортов. Проверьте BUGREPORT_API_KEY.';
+            ? 'Bug report key was rejected. Add BUGREPORT_API_KEY to your build (see bugreport_define.example.json).'
+            : 'Сервер не принял ключ. Добавьте BUGREPORT_API_KEY при сборке (см. bugreport_define.example.json).';
       case BugReportSendStatus.serverError:
         final suffix = statusCode == null ? '' : ' ($statusCode)';
         return isEn
@@ -559,27 +558,6 @@ class PrivacyScreen extends StatelessWidget {
                       builder: (_) => AppStateScope(
                         notifier: appState,
                         child: const PrivacyDocumentsScreen(),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.account_balance_wallet_outlined),
-                  title: Text(context.tr('Как защищены финансы')),
-                  subtitle: Text(
-                    context.tr(
-                      'Данные финансового раздела хранятся на вашем устройстве.',
-                    ),
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => AppStateScope(
-                        notifier: appState,
-                        child: const FinancePrivacyIntroScreen(),
                       ),
                     ),
                   ),
@@ -738,15 +716,10 @@ class PrivacyScreen extends StatelessWidget {
                                 ),
                                 for (final s in const [
                                   0,
-                                  30,
                                   60,
-                                  90,
                                   120,
-                                  150,
                                   180,
-                                  210,
                                   240,
-                                  270,
                                   300,
                                 ])
                                   ListTile(
@@ -996,12 +969,11 @@ class _PinFlowScreenState extends State<_PinFlowScreen> {
       _PinFlowKind.change => 'Новый PIN-код',
       _PinFlowKind.verify => 'Введите PIN-код',
     };
-    return SafeArea(
-      child: Scaffold(
-        appBar: AppBar(title: Text(title)),
-        body: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
             if (widget.kind == _PinFlowKind.change ||
                 widget.kind == _PinFlowKind.verify) ...[
               TextField(
@@ -1050,8 +1022,7 @@ class _PinFlowScreenState extends State<_PinFlowScreen> {
                 _PinFlowKind.verify => 'Подтвердить',
               }),
             ),
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -1065,12 +1036,11 @@ class PrivacyDocumentsScreen extends StatelessWidget {
     final appState = AppStateScope.of(context);
     final isEn = appState.locale.languageCode == 'en';
 
-    return SafeArea(
-      child: Scaffold(
-        appBar: AppBar(title: Text(context.tr('Документы конфиденциальности'))),
-        body: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
+    return Scaffold(
+      appBar: AppBar(title: Text(context.tr('Документы конфиденциальности'))),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
             Card(
               child: Column(
                 children: [
@@ -1125,7 +1095,6 @@ class PrivacyDocumentsScreen extends StatelessWidget {
             ),
           ],
         ),
-      ),
     );
   }
 }
@@ -1160,19 +1129,17 @@ class _DocScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Scaffold(
-        appBar: AppBar(title: Text(_title)),
-        body: FutureBuilder<String>(
-          future: rootBundle.loadString(_assetPath),
-          builder: (context, snap) {
-            final text = snap.data;
-            if (text == null) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            return Markdown(data: text, padding: const EdgeInsets.all(16));
-          },
-        ),
+    return Scaffold(
+      appBar: AppBar(title: Text(_title)),
+      body: FutureBuilder<String>(
+        future: rootBundle.loadString(_assetPath),
+        builder: (context, snap) {
+          final text = snap.data;
+          if (text == null) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          return Markdown(data: text, padding: const EdgeInsets.all(16));
+        },
       ),
     );
   }

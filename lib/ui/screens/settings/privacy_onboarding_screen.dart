@@ -1,24 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'dart:math' as math;
 
 import '../../../app_state.dart';
 import '../../scope/app_state_scope.dart';
 
-/// Общая высота кнопки «Назад» и переключателя RU/EN в шапке онбординга.
+/// Высота кнопки «Назад» в шапке онбординга.
 const double _kOnboardingTopChromeHeight = 36;
 
-double _estimateLocaleSwitchFullWidth(TextStyle style) {
-  double measure(String label) {
-    final tp = TextPainter(
-      text: TextSpan(text: label, style: style),
-      textDirection: TextDirection.ltr,
-      maxLines: 1,
-    )..layout();
-    return tp.width;
-  }
+/// Масштаб переключателя RU/EN относительно «старого» компактного вида.
+const double _kLocaleSwitchScale = 1.2;
 
-  return measure('RU') + measure('EN') + 28;
+double get _onboardingTopChromeRowHeight =>
+    (_kOnboardingTopChromeHeight * _kLocaleSwitchScale).ceilToDouble();
+
+/// Оборачивает переключатель локали с масштабом [ _kLocaleSwitchScale ].
+Widget _scaledLanguageSwitch({
+  required AppState appState,
+}) {
+  return Transform.scale(
+    scale: _kLocaleSwitchScale,
+    alignment: Alignment.center,
+    child: _OnboardingLanguageSwitch(appState: appState),
+  );
 }
 
 class PrivacyOnboardingScreen extends StatefulWidget {
@@ -136,10 +139,10 @@ class _PrivacyOnboardingScreenState extends State<PrivacyOnboardingScreen> {
 
       return _OnboardingSystemChrome(
         background: background,
-        child: SafeArea(
-          child: Scaffold(
-            backgroundColor: background,
-            body: Center(
+        child: Scaffold(
+          backgroundColor: background,
+          body: SafeArea(
+            child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 520),
                 child: Padding(
@@ -152,9 +155,9 @@ class _PrivacyOnboardingScreenState extends State<PrivacyOnboardingScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           SizedBox(
-                            height: _kOnboardingTopChromeHeight,
+                            height: _onboardingTopChromeRowHeight,
                             child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
                                 _FramedBackButton(
                                   dimension: _kOnboardingTopChromeHeight,
@@ -162,10 +165,7 @@ class _PrivacyOnboardingScreenState extends State<PrivacyOnboardingScreen> {
                                   onPressed: () => setState(() => _page--),
                                 ),
                                 const Spacer(),
-                                _OnboardingLanguageSwitch(
-                                  appState: appState,
-                                  height: _kOnboardingTopChromeHeight,
-                                ),
+                                _scaledLanguageSwitch(appState: appState),
                               ],
                             ),
                           ),
@@ -248,10 +248,10 @@ class _PrivacyOnboardingScreenState extends State<PrivacyOnboardingScreen> {
 
     return _OnboardingSystemChrome(
       background: background,
-      child: SafeArea(
-        child: Scaffold(
-          backgroundColor: background,
-          body: Center(
+      child: Scaffold(
+        backgroundColor: background,
+        body: SafeArea(
+          child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 520),
               child: Padding(
@@ -264,9 +264,9 @@ class _PrivacyOnboardingScreenState extends State<PrivacyOnboardingScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         SizedBox(
-                          height: _kOnboardingTopChromeHeight,
+                          height: _onboardingTopChromeRowHeight,
                           child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               _FramedBackButton(
                                 dimension: _kOnboardingTopChromeHeight,
@@ -277,10 +277,7 @@ class _PrivacyOnboardingScreenState extends State<PrivacyOnboardingScreen> {
                                 }),
                               ),
                               const Spacer(),
-                              _OnboardingLanguageSwitch(
-                                appState: appState,
-                                height: _kOnboardingTopChromeHeight,
-                              ),
+                              _scaledLanguageSwitch(appState: appState),
                             ],
                           ),
                         ),
@@ -298,20 +295,30 @@ class _PrivacyOnboardingScreenState extends State<PrivacyOnboardingScreen> {
                           textAlign: TextAlign.justify,
                         ),
                         const SizedBox(height: 16),
-                        _OnboardingActionButton(
-                          child: FilledButton(
-                            onPressed: () =>
-                                setState(() => _showPinSetup = true),
-                            child: Text(isEn ? 'Set PIN' : 'Установить PIN'),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        _OnboardingActionButton(
-                          child: OutlinedButton(
-                            onPressed: () async {
-                              await appState.dismissPrivacyOnboarding();
-                            },
-                            child: Text(isEn ? 'Skip for now' : 'Позже'),
+                        Align(
+                          alignment: Alignment.center,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 280),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                FilledButton(
+                                  onPressed: () =>
+                                      setState(() => _showPinSetup = true),
+                                  child: Text(
+                                    isEn ? 'Set PIN' : 'Установить PIN',
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: () async {
+                                    await appState.dismissPrivacyOnboarding();
+                                  },
+                                  child: Text(
+                                    isEn ? 'Skip for now' : 'Позже',
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -319,7 +326,7 @@ class _PrivacyOnboardingScreenState extends State<PrivacyOnboardingScreen> {
                           isEn
                               ? 'You can always change this later in Settings → Privacy.'
                               : 'Можно изменить позже в Настройки → Конфиденциальность.',
-                          textAlign: TextAlign.justify,
+                          textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -442,64 +449,21 @@ class _FramedBackButton extends StatelessWidget {
 }
 
 class _OnboardingLanguageSwitch extends StatelessWidget {
-  const _OnboardingLanguageSwitch({
-    required this.appState,
-    required this.height,
-  });
+  const _OnboardingLanguageSwitch({required this.appState});
 
   final AppState appState;
-  final double height;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final selected = appState.locale.languageCode == 'en' ? 'en' : 'ru';
-    final radius = (height * 8 / 28).clamp(6.0, 12.0);
-    final labelStyle = Theme.of(context).textTheme.labelLarge?.copyWith(
-      fontSize: (height * 13 / 36).clamp(11.0, 15.0),
-      fontWeight: FontWeight.w600,
-    );
-    final fullW = _estimateLocaleSwitchFullWidth(
-      labelStyle ?? const TextStyle(fontWeight: FontWeight.w600),
-    );
-    final localeWidth = (fullW * 0.5).clamp(64.0, fullW);
-
-    final segmented = SegmentedButton<String>(
+    return SegmentedButton<String>(
       showSelectedIcon: false,
       style: ButtonStyle(
-        minimumSize: WidgetStatePropertyAll(Size(24, height)),
-        maximumSize: WidgetStatePropertyAll(Size(localeWidth, height)),
-        padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: 2),
+        minimumSize: WidgetStatePropertyAll(
+          Size(0, _kOnboardingTopChromeHeight),
         ),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.compact,
-        textStyle: WidgetStatePropertyAll(labelStyle),
-        side: const WidgetStatePropertyAll(BorderSide.none),
-        shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
-        ),
-        backgroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return scheme.secondaryContainer;
-          }
-          return scheme.surface;
-        }),
-        foregroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return scheme.onSecondaryContainer;
-          }
-          return scheme.onSurface;
-        }),
-        overlayColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.pressed)) {
-            return scheme.onSurface.withValues(alpha: 0.08);
-          }
-          if (states.contains(WidgetState.hovered)) {
-            return scheme.onSurface.withValues(alpha: 0.04);
-          }
-          return null;
-        }),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
       segments: const [
         ButtonSegment(value: 'ru', label: Text('RU')),
@@ -509,32 +473,6 @@ class _OnboardingLanguageSwitch extends StatelessWidget {
       onSelectionChanged: (value) {
         appState.setLanguageCode(value.first);
       },
-    );
-
-    return Align(
-      alignment: Alignment.centerRight,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(radius),
-          border: Border.all(color: scheme.outlineVariant),
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(
-            math.max(4, radius - 1),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: SizedBox(
-            width: localeWidth,
-            height: height,
-            child: Theme(
-              data: Theme.of(context).copyWith(
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              child: segmented,
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -612,9 +550,10 @@ class _PinSetupPageState extends State<_PinSetupPage> {
   Widget build(BuildContext context) {
     final isEn = widget.isEn;
 
-    return SafeArea(
-      child: Scaffold(
-        body: Center(
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      body: SafeArea(
+        child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
             child: Padding(
@@ -627,19 +566,16 @@ class _PinSetupPageState extends State<_PinSetupPage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       SizedBox(
-                        height: _kOnboardingTopChromeHeight,
+                        height: _onboardingTopChromeRowHeight,
                         child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
                             _FramedBackButton(
                               dimension: _kOnboardingTopChromeHeight,
                               onPressed: widget.onBack,
                             ),
                             const Spacer(),
-                            _OnboardingLanguageSwitch(
-                              appState: widget.appState,
-                              height: _kOnboardingTopChromeHeight,
-                            ),
+                            _scaledLanguageSwitch(appState: widget.appState),
                           ],
                         ),
                       ),

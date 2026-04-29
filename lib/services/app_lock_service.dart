@@ -43,19 +43,29 @@ class AppLockService {
   final LocalAuthentication _auth;
 
   AppLockSettings loadSettings() {
+    final rawSeconds = _storage.loadPrivacyAutoLockSeconds();
+    final autoLock = _normalizeAutoLockSeconds(rawSeconds);
     return AppLockSettings(
       enabled: _storage.loadPrivacyLockEnabled(),
-      autoLockSeconds: _storage.loadPrivacyAutoLockSeconds(),
+      autoLockSeconds: autoLock,
       preventScreenshots: _storage.loadPrivacyPreventScreenshots(),
       biometricEnabled: _storage.loadPrivacyBiometricEnabled(),
     );
   }
 
   Future<void> saveSettings(AppLockSettings s) async {
+    final autoLock = _normalizeAutoLockSeconds(s.autoLockSeconds);
     await _storage.savePrivacyLockEnabled(s.enabled);
-    await _storage.savePrivacyAutoLockSeconds(s.autoLockSeconds);
+    await _storage.savePrivacyAutoLockSeconds(autoLock);
     await _storage.savePrivacyPreventScreenshots(s.preventScreenshots);
     await _storage.savePrivacyBiometricEnabled(s.biometricEnabled);
+  }
+
+  /// Только целые минуты (и 0 = сразу). Старые значения с 30 с округляются к ближайшей минуте.
+  static int _normalizeAutoLockSeconds(int seconds) {
+    if (seconds <= 0) return 0;
+    final minutes = ((seconds + 30) ~/ 60).clamp(1, 5);
+    return minutes * 60;
   }
 
   Future<bool> deviceAuthAvailable() async {
@@ -86,17 +96,36 @@ class AppLockService {
     bool biometricOnly = false,
     void Function(Object error, StackTrace stack)? onError,
   }) async {
-    try {
-      return await _auth.authenticate(
-        localizedReason: reason,
-        biometricOnly: biometricOnly,
-        sensitiveTransaction: false,
-        persistAcrossBackgrounding: true,
-      );
-    } catch (e, st) {
-      onError?.call(e, st);
-      return false;
+    const maxAttempts = 3;
+    const betweenAttempts = Duration(milliseconds: 450);
+    for (var attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        if (attempt > 0) {
+          await Future<void>.delayed(betweenAttempts);
+        }
+        return await _auth.authenticate(
+          localizedReason: reason,
+          biometricOnly: biometricOnly,
+          sensitiveTransaction: false,
+          persistAcrossBackgrounding: true,
+        );
+      } on LocalAuthException catch (e, st) {
+        onError?.call(e, st);
+        final retry =
+            attempt < maxAttempts - 1 &&
+            (e.code == LocalAuthExceptionCode.authInProgress ||
+                e.code == LocalAuthExceptionCode.uiUnavailable);
+        if (retry) {
+          await _auth.stopAuthentication();
+          continue;
+        }
+        return false;
+      } catch (e, st) {
+        onError?.call(e, st);
+        return false;
+      }
     }
+    return false;
   }
 
   static String hashPin(String pin) {

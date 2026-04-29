@@ -18,6 +18,11 @@ class _AppLockScreenState extends State<AppLockScreen> {
   bool? _hasPin;
   bool? _deviceAuthAvailable;
   bool _autoTriedDeviceAuth = false;
+  bool _initInFlight = false;
+
+  /// Пауза перед авто-запросом биометрии: сразу после успешной проверки в настройках
+  /// Android часто отвечает [LocalAuthExceptionCode.authInProgress] на второй вызов.
+  static const _kAutoBiometricDelay = Duration(milliseconds: 550);
 
   @override
   void dispose() {
@@ -27,21 +32,28 @@ class _AppLockScreenState extends State<AppLockScreen> {
 
   Future<void> _init(AppState appState) async {
     if (_hasPin != null && _deviceAuthAvailable != null) return;
-    final hasPin = await appState.appLockHasPin();
-    final dev = appState.lockSettings.biometricEnabled
-        ? await appState.deviceAuthAvailable()
-        : false;
-    if (!mounted) return;
-    setState(() {
-      _hasPin = hasPin;
-      _deviceAuthAvailable = dev;
-    });
-    if (hasPin && dev && !_autoTriedDeviceAuth) {
-      _autoTriedDeviceAuth = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || _busy) return;
-        _unlockWithDevice(appState);
+    if (_initInFlight) return;
+    _initInFlight = true;
+    try {
+      final hasPin = await appState.appLockHasPin();
+      final dev = appState.lockSettings.biometricEnabled
+          ? await appState.deviceAuthAvailable()
+          : false;
+      if (!mounted) return;
+      setState(() {
+        _hasPin = hasPin;
+        _deviceAuthAvailable = dev;
       });
+      if (hasPin && dev && !_autoTriedDeviceAuth) {
+        _autoTriedDeviceAuth = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          await Future<void>.delayed(_kAutoBiometricDelay);
+          if (!mounted || _busy) return;
+          _unlockWithDevice(appState);
+        });
+      }
+    } finally {
+      _initInFlight = false;
     }
   }
 

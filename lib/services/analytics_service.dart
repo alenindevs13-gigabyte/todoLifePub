@@ -5,13 +5,19 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 
 /// Minimal anonymous analytics sender.
 ///
-/// By default it does not send anything unless ANALYTICS_ENDPOINT is provided via
-/// --dart-define=ANALYTICS_ENDPOINT=https://... at build/run time.
+/// [ANALYTICS_ENDPOINT] defaults to the deployed worker URL; override via
+/// `--dart-define` if needed. [ANALYTICS_API_KEY] must match the worker secret
+/// when `ANALYTICS_API_KEY` is set in the worker environment.
 class AnalyticsService {
   AnalyticsService();
 
-  static const String endpoint =
-      String.fromEnvironment('ANALYTICS_ENDPOINT', defaultValue: '');
+  static const String _defaultEndpoint =
+      'https://todolife-analytics.alenindevs13.workers.dev/events';
+
+  static const String endpoint = String.fromEnvironment(
+    'ANALYTICS_ENDPOINT',
+    defaultValue: _defaultEndpoint,
+  );
   static const String apiKey =
       String.fromEnvironment('ANALYTICS_API_KEY', defaultValue: '');
   static const String appVersion =
@@ -36,7 +42,6 @@ class AnalyticsService {
       if (params.isNotEmpty) 'params': params,
     };
 
-    // If endpoint isn't configured, we still keep the call as a no-op.
     if (endpoint.trim().isEmpty) return;
 
     // Web target not supported by this sender.

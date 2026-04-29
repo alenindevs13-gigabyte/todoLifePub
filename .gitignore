@@ -51,5 +51,8 @@ app.*.map.json
 key.properties
 **/*.jks
 
+# Local Flutter dart-define bundle for release (API keys); see bugreport_define.example.json
+bugreport_define.json
+
 # Public-facing copy (separate Git repository on disk)
 todoLifePub/

@@ -327,6 +327,10 @@ class AppState extends ChangeNotifier {
     _analytics.setEnabled(_consentAnalytics);
     await _initAnalyticsCountersAndMaybeSendDaily();
     _lockSettings = _appLock.loadSettings();
+    final rawAutoLock = _storage.loadPrivacyAutoLockSeconds();
+    if (rawAutoLock != _lockSettings.autoLockSeconds) {
+      await _appLock.saveSettings(_lockSettings);
+    }
     // Lock requires PIN. If no PIN is set, keep app unlocked even if enabled.
     _locked = _lockSettings.enabled && await appLockHasPin();
     _dailyTasks = await _storage.loadTasks(TaskKind.daily);

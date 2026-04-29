@@ -104,6 +104,13 @@ class SupportMessage {
 
 /// Bug report sender with simple offline queue.
 ///
+/// [BUGREPORT_ENDPOINT] defaults to the deployed Cloudflare worker URL so that
+/// release APKs send reports without extra `--dart-define`, unless you override it.
+///
+/// [BUGREPORT_API_KEY] must match the worker secret when `BUGREPORT_API_KEY` is
+/// set in the worker environment; use `--dart-define` or
+/// `--dart-define-from-file` (see `bugreport_define.example.json`).
+///
 /// Configure endpoint/key via:
 /// - --dart-define=BUGREPORT_ENDPOINT=https://.../bugreport
 /// - --dart-define=BUGREPORT_API_KEY=...
@@ -112,9 +119,12 @@ class BugReportService {
 
   final UserStorage _storage;
 
+  static const String _defaultEndpoint =
+      'https://todolife-bugreports.alenindevs13.workers.dev/bugreport';
+
   static const String endpoint = String.fromEnvironment(
     'BUGREPORT_ENDPOINT',
-    defaultValue: '',
+    defaultValue: _defaultEndpoint,
   );
   static const String apiKey = String.fromEnvironment(
     'BUGREPORT_API_KEY',

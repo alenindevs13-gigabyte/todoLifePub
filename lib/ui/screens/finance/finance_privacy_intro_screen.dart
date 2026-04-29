@@ -7,13 +7,11 @@ class FinancePrivacyIntroScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Scaffold(
-        appBar: AppBar(title: Text(context.tr('Как защищены финансы'))),
-        body: FinancePrivacyIntroCard(
-          acceptLabel: context.tr('Понятно'),
-          onAccepted: () => Navigator.of(context).pop(),
-        ),
+    return Scaffold(
+      appBar: AppBar(title: Text(context.tr('Как защищены финансы'))),
+      body: FinancePrivacyIntroCard(
+        acceptLabel: context.tr('Понятно'),
+        onAccepted: () => Navigator.of(context).pop(),
       ),
     );
   }
