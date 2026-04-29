@@ -258,6 +258,8 @@ const _en = <String, String>{
   'Калькулятор вклада': 'Deposit calculator',
   'План вкладов': 'Savings plan',
   'Как защищены финансы': 'How finance is protected',
+  'Кратко о хранении финансовых данных на устройстве':
+      'Briefly: how financial data is kept on your device',
   'Финансы под вашей защитой': 'Finance under your protection',
   'Перед началом коротко расскажем, как todoLife относится к финансовым данным.':
       'Before you start, here is how todoLife treats financial data.',
@@ -274,6 +276,18 @@ const _en = <String, String>{
   'Понятно, открыть финансы': 'Got it, open Finance',
   'Подробнее о конфиденциальности': 'More about privacy',
   'Понятно': 'Got it',
+  'Об анонимной аналитике': 'About anonymous analytics',
+  'Об отчётах о сбоях': 'About crash reports',
+  'Анонимная аналитика': 'Anonymous analytics',
+  'Агрегированные события использования (без текста задач)':
+      'Aggregated usage events (no task text)',
+  'Отчёты о сбоях': 'Crash reports',
+  'Техническая диагностика для исправления ошибок':
+      'Technical diagnostics to fix errors',
+  'При включённой анонимной аналитике приложение отправляет обезличенные сигналы: открытие приложения, переключение вкладок и раз в сутки сводку счётчиков активности. Текст задач, календаря, финансов и других личных данных не отправляется. Так видно, какими разделами пользуются в среднем, и проще улучшать стабильность и развитие todoLife. Вы можете выключить аналитику в любой момент.':
+      'When anonymous analytics is on, the app sends de-identified signals: app opens, tab changes, and once a day a summary of activity counters. Task text, calendar, finances, and other personal content are not sent. This shows which areas of the app are used in aggregate and helps improve stability and future todoLife updates. You can turn analytics off anytime.',
+  'При включённых отчётах о сбоях после ошибки приложение может автоматически подготовить технический отчёт (описание ошибки, стек вызовов и последние диагностические записи) и поставить его в очередь на отправку при появлении сети. Это ускоряет поиск и исправление редких сбоев — стабильнее приложение для вас и других пользователей. Пока опция выключена, автоотчёты в очередь не попадают. Настройку можно изменить в любой момент.':
+      'When crash reports are on, after an error the app may automatically prepare a technical report (error description, stack trace, and recent diagnostic notes) and queue it to send when the network is available. That speeds up finding and fixing rare crashes—a more stable app for you and others. While the option is off, auto-reports are not queued. You can change this anytime.',
   'todoLife работает': 'todoLife works',
   'Депозитный калькулятор': 'Deposit calculator',
   'Значения не могут быть отрицательными.': 'Values cannot be negative.',
@@ -338,6 +352,8 @@ const _en = <String, String>{
       'Check the entered data: the contribution became negative.',
   'Приложение заблокировано': 'App is locked',
   'Введите PIN или подтвердите биометрию.': 'Enter PIN or confirm biometrics.',
+  'Сначала выберите способ разблокировки.': 'Choose how to unlock first.',
+  'Введите PIN-код': 'Enter your PIN',
   'PIN-код не установлен.\nВы можете установить его позже в настройках.':
       'PIN is not set.\nYou can set it later in settings.',
   'Позже': 'Later',
@@ -349,6 +365,12 @@ const _en = <String, String>{
       'Biometrics were not confirmed. Setting was not enabled.',
   'Биометрия включена для разблокировки приложения':
       'Biometrics enabled for app unlock',
+  'Разблокировка по биометрии/паролю устройства':
+      'Unlock with device biometrics/password',
+  'Опционально, вместо PIN': 'Optional, instead of PIN',
+  'Недоступно на этом устройстве': 'Not available on this device',
+  'Сначала включите «Блокировка приложения» (пункт выше), затем можно включить биометрию.':
+      'Turn on "App lock" first (the item above), then you can enable biometrics.',
   'PIN-код установлен': 'PIN code set',
   'Далее': 'Next',
   'Создать новый PIN-код': 'Create a new PIN code',
@@ -356,6 +378,13 @@ const _en = <String, String>{
   'PIN-код обновлён': 'PIN code updated',
   'Блокировка приложения': 'App lock',
   'PIN при возврате в приложение': 'PIN when returning to the app',
+  'Изменить PIN-код': 'Change PIN code',
+  'Текущий PIN': 'Current PIN',
+  'Задайте PIN для включения блокировки': 'Set a PIN to enable app lock',
+  'Включено, PIN сохранён': 'On — PIN saved',
+  'Выключено, PIN сохранён': 'Off — PIN saved',
+  'Включите переключатель выше, чтобы создать PIN.':
+      'Turn on the switch above to create a PIN.',
   'Автоблокировка': 'Auto-lock',
   'Запрет скриншотов': 'Block screenshots',
   'Скрывает экран в скриншотах и записи':

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import 'dart:convert';
@@ -16,6 +17,7 @@ import 'services/app_lock_service.dart';
 import 'services/analytics_service.dart';
 import 'services/log_service.dart';
 import 'services/bug_report_service.dart';
+import 'services/android_secure_screen.dart';
 import 'ui/screens/tasks/task_list_screen.dart';
 import 'l10n/app_strings.dart';
 
@@ -100,6 +102,10 @@ class AppState extends ChangeNotifier {
 
   bool _locked = false;
   bool _deviceAuthInProgress = false;
+  /// Подавляет фоновую «досылку блокировки» пока экран блокировки ждёт задержку перед биометрией.
+  bool _awaitingLockScreenBiometric = false;
+  /// Инкрементируется при [unlock] и при новой немедленной блокировке из фона; отменяет устаревшие [Future.then].
+  int _bgLockEpoch = 0;
   DateTime? _lastBackgroundAt;
   bool _showPrivacyOnboarding = false;
   bool _showFinancePrivacyIntro = false;
@@ -116,6 +122,14 @@ class AppState extends ChangeNotifier {
   Locale get locale => _locale;
   AppLockSettings get lockSettings => _lockSettings;
   bool get locked => _locked;
+
+  /// Вызывается с экрана блокировки: пока `true`, [onAppBackgrounded] не трогает блокировку
+  /// (системный диалог биометрии даёт inactive до старта [authenticateWithDevice]).
+  void setAwaitingLockScreenBiometric(bool v) {
+    if (_awaitingLockScreenBiometric == v) return;
+    _awaitingLockScreenBiometric = v;
+  }
+
   bool get showPrivacyOnboarding => _showPrivacyOnboarding;
   bool get showFinancePrivacyIntro => _showFinancePrivacyIntro;
   bool get consentCrashReportsEnabled => _consentCrashReports;
@@ -698,6 +712,7 @@ class AppState extends ChangeNotifier {
     await _appLock.saveSettings(s);
     // If disabled, also unlock.
     if (!s.enabled) {
+      _bgLockEpoch++;
       _locked = false;
       _lastBackgroundAt = null;
     } else if (!wasEnabled && s.enabled) {
@@ -720,6 +735,13 @@ class AppState extends ChangeNotifier {
   Future<void> clearAppPin() => _appLock.clearPin();
   Future<bool> verifyAppPin(String pin) => _appLock.verifyPin(pin);
   Future<bool> authenticateWithDevice({bool biometricOnly = false}) async {
+    // FLAG_SECURE (screenshot block) breaks BiometricPrompt on some Android devices.
+    final releaseSecureForAuth = !kIsWeb &&
+        Platform.isAndroid &&
+        _lockSettings.preventScreenshots;
+    if (releaseSecureForAuth) {
+      await AndroidSecureScreen.setSecure(false);
+    }
     _deviceAuthInProgress = true;
     try {
       return await _appLock.tryAuthenticateWithDevice(
@@ -728,21 +750,27 @@ class AppState extends ChangeNotifier {
       );
     } finally {
       _deviceAuthInProgress = false;
+      if (releaseSecureForAuth) {
+        await AndroidSecureScreen.setSecure(true);
+      }
     }
   }
 
   Future<bool> deviceAuthAvailable() => _appLock.deviceAuthAvailable();
 
   void onAppBackgrounded() {
-    if (_deviceAuthInProgress) return;
+    if (_deviceAuthInProgress || _awaitingLockScreenBiometric) return;
     if (!_lockSettings.enabled) return;
     _lastBackgroundAt = DateTime.now();
     if (_lockSettings.autoLockSeconds == 0) {
       // Only lock if PIN exists.
       // If user enabled lock without setting PIN, do not brick the app.
       // (They can set PIN later in settings.)
+      final epoch = ++_bgLockEpoch;
       // ignore: discarded_futures
       appLockHasPin().then((hasPin) {
+        if (epoch != _bgLockEpoch) return;
+        if (!_lockSettings.enabled) return;
         if (!hasPin) return;
         _locked = true;
         notifyListeners();
@@ -751,7 +779,7 @@ class AppState extends ChangeNotifier {
   }
 
   void onAppResumed() {
-    if (_deviceAuthInProgress) return;
+    if (_deviceAuthInProgress || _awaitingLockScreenBiometric) return;
     if (!_lockSettings.enabled) return;
     final bg = _lastBackgroundAt;
     // Cold-start locking is handled in init() and when enabling the feature.
@@ -766,6 +794,7 @@ class AppState extends ChangeNotifier {
   }
 
   void unlock() {
+    _bgLockEpoch++;
     _locked = false;
     _lastBackgroundAt = null;
     notifyListeners();

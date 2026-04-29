@@ -96,6 +96,9 @@ class AppLockService {
     bool biometricOnly = false,
     void Function(Object error, StackTrace stack)? onError,
   }) async {
+    try {
+      await _auth.stopAuthentication();
+    } catch (_) {}
     const maxAttempts = 3;
     const betweenAttempts = Duration(milliseconds: 450);
     for (var attempt = 0; attempt < maxAttempts; attempt++) {

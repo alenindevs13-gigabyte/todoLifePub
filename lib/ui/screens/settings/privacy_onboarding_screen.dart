@@ -149,7 +149,7 @@ class _PrivacyOnboardingScreenState extends State<PrivacyOnboardingScreen> {
                   padding: const EdgeInsets.all(16),
                   child: Card(
                     child: Padding(
-                      padding: const EdgeInsets.all(20),
+                      padding: const EdgeInsets.all(16),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -170,7 +170,7 @@ class _PrivacyOnboardingScreenState extends State<PrivacyOnboardingScreen> {
                             ),
                           ),
                           const SizedBox(height: 4),
-                          Icon(item.icon, size: 52),
+                          Center(child: Icon(item.icon, size: 52)),
                           const SizedBox(height: 16),
                           Text(
                             item.title,
@@ -178,7 +178,7 @@ class _PrivacyOnboardingScreenState extends State<PrivacyOnboardingScreen> {
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 8),
-                          Text(item.text, textAlign: TextAlign.justify),
+                          Text(item.text, textAlign: TextAlign.center),
                           const SizedBox(height: 20),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -292,7 +292,7 @@ class _PrivacyOnboardingScreenState extends State<PrivacyOnboardingScreen> {
                           isEn
                               ? 'You can set a PIN to protect tasks and finance screens if someone gets access to your phone.'
                               : 'Можно установить PIN-код, чтобы защитить задачи и финансы, если кто-то возьмёт телефон.',
-                          textAlign: TextAlign.justify,
+                          textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 16),
                         Align(
@@ -364,43 +364,6 @@ class _OnboardingSystemChrome extends StatelessWidget {
             : Brightness.dark,
       ),
       child: ColoredBox(color: background, child: child),
-    );
-  }
-}
-
-class _OnboardingActionButton extends StatelessWidget {
-  const _OnboardingActionButton({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    const compactStyle = ButtonStyle(
-      minimumSize: WidgetStatePropertyAll(Size(0, 32)),
-      padding: WidgetStatePropertyAll(
-        EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      ),
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      visualDensity: VisualDensity.compact,
-    );
-    final theme = Theme.of(context);
-
-    return Align(
-      alignment: Alignment.center,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 187),
-        child: SizedBox(
-          width: double.infinity,
-          child: Theme(
-            data: theme.copyWith(
-              filledButtonTheme: FilledButtonThemeData(style: compactStyle),
-              outlinedButtonTheme: OutlinedButtonThemeData(style: compactStyle),
-              textButtonTheme: TextButtonThemeData(style: compactStyle),
-            ),
-            child: child,
-          ),
-        ),
-      ),
     );
   }
 }
@@ -561,90 +524,116 @@ class _PinSetupPageState extends State<_PinSetupPage> {
               child: Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SizedBox(
-                        height: _onboardingTopChromeRowHeight,
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            _FramedBackButton(
-                              dimension: _kOnboardingTopChromeHeight,
-                              onPressed: widget.onBack,
-                            ),
-                            const Spacer(),
-                            _scaledLanguageSwitch(appState: widget.appState),
-                          ],
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SizedBox(
+                          height: _onboardingTopChromeRowHeight,
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              _FramedBackButton(
+                                dimension: _kOnboardingTopChromeHeight,
+                                onPressed: widget.onBack,
+                              ),
+                              const Spacer(),
+                              _scaledLanguageSwitch(appState: widget.appState),
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        isEn ? 'Set app PIN' : 'Установка PIN-кода',
-                        style: Theme.of(context).textTheme.titleLarge,
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        isEn
-                            ? 'Enter and confirm a PIN. It will be used to unlock the app.'
-                            : 'Введите и повторите PIN-код. Он будет использоваться для разблокировки приложения.',
-                        textAlign: TextAlign.justify,
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: _pin1,
-                        keyboardType: TextInputType.number,
-                        obscureText: true,
-                        decoration: InputDecoration(
-                          labelText: isEn ? 'New PIN' : 'Новый PIN',
-                          border: const OutlineInputBorder(),
-                          errorText: _error,
+                        const SizedBox(height: 4),
+                        Text(
+                          isEn ? 'Set app PIN' : 'Установка PIN-кода',
+                          style: Theme.of(context).textTheme.titleLarge,
+                          textAlign: TextAlign.center,
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _pin2,
-                        keyboardType: TextInputType.number,
-                        obscureText: true,
-                        decoration: InputDecoration(
-                          labelText: isEn ? 'Repeat PIN' : 'Повторите PIN',
-                          border: const OutlineInputBorder(),
+                        const SizedBox(height: 8),
+                        Text(
+                          isEn
+                              ? 'Enter and confirm a PIN. It will be used to unlock the app.'
+                              : 'Введите и повторите PIN-код. Он будет использоваться для разблокировки приложения.',
+                          textAlign: TextAlign.center,
                         ),
-                      ),
-                      const SizedBox(height: 16),
-                      _OnboardingActionButton(
-                        child: FilledButton(
-                          onPressed: _busy ? null : _save,
-                          child: _busy
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
+                        const SizedBox(height: 16),
+                        Align(
+                          alignment: Alignment.center,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 280),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                TextField(
+                                  controller: _pin1,
+                                  keyboardType: TextInputType.number,
+                                  obscureText: true,
+                                  decoration: InputDecoration(
+                                    labelText:
+                                        isEn ? 'New PIN' : 'Новый PIN',
+                                    alignLabelWithHint: true,
+                                    border: const OutlineInputBorder(),
+                                    errorText: _error,
                                   ),
-                                )
-                              : Text(isEn ? 'Set PIN' : 'Установить PIN'),
+                                ),
+                                const SizedBox(height: 12),
+                                TextField(
+                                  controller: _pin2,
+                                  keyboardType: TextInputType.number,
+                                  obscureText: true,
+                                  decoration: InputDecoration(
+                                    labelText:
+                                        isEn ? 'Repeat PIN' : 'Повторите PIN',
+                                    alignLabelWithHint: true,
+                                    border: const OutlineInputBorder(),
+                                  ),
+                                ),
+                                const SizedBox(height: 20),
+                                FilledButton(
+                                  onPressed: _busy ? null : _save,
+                                  child: _busy
+                                      ? SizedBox(
+                                          width: 20,
+                                          height: 20,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Theme.of(context)
+                                                        .brightness ==
+                                                    Brightness.dark
+                                                ? Theme.of(context)
+                                                    .colorScheme
+                                                    .surface
+                                                : Theme.of(context)
+                                                    .colorScheme
+                                                    .onPrimaryContainer,
+                                          ),
+                                        )
+                                      : Text(
+                                          isEn ? 'Set PIN' : 'Установить PIN',
+                                        ),
+                                ),
+                                TextButton(
+                                  onPressed: _busy ? null : widget.onBack,
+                                  child: Text(
+                                    isEn ? 'Back' : 'Назад',
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: _busy
+                                      ? null
+                                      : () => widget.appState
+                                          .dismissPrivacyOnboarding(),
+                                  child: Text(
+                                    isEn ? 'Set later' : 'Установить позже',
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      _OnboardingActionButton(
-                        child: OutlinedButton(
-                          onPressed: _busy ? null : widget.onBack,
-                          child: Text(isEn ? 'Back' : 'Назад'),
-                        ),
-                      ),
-                      _OnboardingActionButton(
-                        child: TextButton(
-                          onPressed: _busy
-                              ? null
-                              : () =>
-                                    widget.appState.dismissPrivacyOnboarding(),
-                          child: Text(isEn ? 'Set later' : 'Установить позже'),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

@@ -11,10 +11,55 @@ import '../../../services/android_secure_screen.dart';
 import '../../../services/app_lock_service.dart';
 import '../../../services/bug_report_service.dart';
 import '../../../app_state.dart';
+import '../finance/finance_privacy_intro_screen.dart';
 import '../tasks/task_list_screen.dart';
 import 'settings_section_back_button.dart';
 
 enum _DocKind { privacy, terms, consent }
+
+void _showAnonymousAnalyticsInfoDialog(BuildContext context) {
+  showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(ctx.tr('Об анонимной аналитике')),
+      content: SingleChildScrollView(
+        child: Text(
+          ctx.tr(
+            'При включённой анонимной аналитике приложение отправляет обезличенные сигналы: открытие приложения, переключение вкладок и раз в сутки сводку счётчиков активности. Текст задач, календаря, финансов и других личных данных не отправляется. Так видно, какими разделами пользуются в среднем, и проще улучшать стабильность и развитие todoLife. Вы можете выключить аналитику в любой момент.',
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: Text(ctx.tr('Понятно')),
+        ),
+      ],
+    ),
+  );
+}
+
+void _showCrashReportsInfoDialog(BuildContext context) {
+  showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(ctx.tr('Об отчётах о сбоях')),
+      content: SingleChildScrollView(
+        child: Text(
+          ctx.tr(
+            'При включённых отчётах о сбоях после ошибки приложение может автоматически подготовить технический отчёт (описание ошибки, стек вызовов и последние диагностические записи) и поставить его в очередь на отправку при появлении сети. Это ускоряет поиск и исправление редких сбоев — стабильнее приложение для вас и других пользователей. Пока опция выключена, автоотчёты в очередь не попадают. Настройку можно изменить в любой момент.',
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: Text(ctx.tr('Понятно')),
+        ),
+      ],
+    ),
+  );
+}
 
 class PrivacyScreen extends StatelessWidget {
   const PrivacyScreen({super.key});
@@ -47,10 +92,24 @@ class PrivacyScreen extends StatelessWidget {
       return;
     }
 
+    if (!lock.enabled) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.tr(
+              'Сначала включите «Блокировка приложения» (пункт выше), затем можно включить биометрию.',
+            ),
+          ),
+        ),
+      );
+      return;
+    }
+
     final hasPin = await _ensurePinForBiometrics(context, appState);
     if (!context.mounted || !hasPin) return;
 
-    final ok = await appState.authenticateWithDevice(biometricOnly: true);
+    final ok = await appState.authenticateWithDevice(biometricOnly: false);
     if (!context.mounted) return;
     if (!ok) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -64,7 +123,7 @@ class PrivacyScreen extends StatelessWidget {
     }
 
     await appState.updateLockSettings(
-      lock.copyWith(enabled: true, biometricEnabled: true),
+      lock.copyWith(biometricEnabled: true),
     );
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -91,105 +150,6 @@ class PrivacyScreen extends StatelessWidget {
           ),
         ) ??
         false;
-  }
-
-  Future<void> _sendBugReport(
-    BuildContext context,
-    AppState appState, {
-    required bool isEn,
-  }) async {
-    final ctrl = TextEditingController();
-    final action = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        title: Text(isEn ? 'Bug report' : 'Баг-репорт'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              isEn
-                  ? 'Describe what happened. You can attach a screenshot/photo. We will send a diagnostic report.'
-                  : 'Опишите проблему. Можно приложить скриншот/фото. Мы сформируем отчёт.',
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: ctrl,
-              minLines: 3,
-              maxLines: 8,
-              decoration: InputDecoration(
-                labelText: isEn ? 'Description' : 'Описание',
-                border: const OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () async {
-                      final img = await ImagePicker().pickImage(
-                        source: ImageSource.gallery,
-                        maxWidth: 2200,
-                        imageQuality: 92,
-                      );
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context)
-                          ..clearSnackBars()
-                          ..showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                img == null
-                                    ? (isEn
-                                          ? 'No image selected'
-                                          : 'Фото не выбрано')
-                                    : (isEn
-                                          ? 'Image attached'
-                                          : 'Фото прикреплено'),
-                              ),
-                            ),
-                          );
-                      }
-                    },
-                    icon: const Icon(Icons.photo_outlined),
-                    label: Text(isEn ? 'Attach photo' : 'Прикрепить фото'),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop('cancel'),
-            child: Text(isEn ? 'Cancel' : 'Отмена'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop('send'),
-            child: Text(isEn ? 'Send' : 'Отправить'),
-          ),
-        ],
-      ),
-    );
-    final report = appState.buildBugReport(userMessage: ctrl.text);
-    if (action == null || action == 'cancel') return;
-
-    // action == 'send'
-    final result = await appState.sendBugReportDetailed(report);
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            _bugReportSendMessage(
-              result.status,
-              isEn: isEn,
-              statusCode: result.statusCode,
-            ),
-          ),
-        ),
-      );
   }
 
   Future<void> _contactSupport(
@@ -404,42 +364,6 @@ class PrivacyScreen extends StatelessWidget {
     return 'image/jpeg';
   }
 
-  String _bugReportSendMessage(
-    BugReportSendStatus status, {
-    required bool isEn,
-    int? statusCode,
-  }) {
-    switch (status) {
-      case BugReportSendStatus.sent:
-        return isEn ? 'Bug report sent' : 'Баг-репорт отправлен';
-      case BugReportSendStatus.endpointMissing:
-        return isEn
-            ? 'Bug report server is not configured. Set BUGREPORT_ENDPOINT.'
-            : 'Сервер баг-репортов не настроен. Укажите BUGREPORT_ENDPOINT при сборке.';
-      case BugReportSendStatus.invalidEndpoint:
-        return isEn
-            ? 'Bug report endpoint is invalid. Check BUGREPORT_ENDPOINT.'
-            : 'Некорректный адрес сервера. Проверьте BUGREPORT_ENDPOINT.';
-      case BugReportSendStatus.unsupportedPlatform:
-        return isEn
-            ? 'Bug reports are not supported on this platform yet.'
-            : 'Баг-репорты пока не поддерживаются на этой платформе.';
-      case BugReportSendStatus.unauthorized:
-        return isEn
-            ? 'Bug report key was rejected. Add BUGREPORT_API_KEY to your build (see bugreport_define.example.json).'
-            : 'Сервер не принял ключ. Добавьте BUGREPORT_API_KEY при сборке (см. bugreport_define.example.json).';
-      case BugReportSendStatus.serverError:
-        final suffix = statusCode == null ? '' : ' ($statusCode)';
-        return isEn
-            ? 'Server did not accept the report$suffix. Saved to queue.'
-            : 'Сервер не принял отчёт$suffix. Сохранено в очередь.';
-      case BugReportSendStatus.networkError:
-        return isEn
-            ? 'No connection. Bug report saved to queue.'
-            : 'Нет соединения. Баг-репорт сохранён в очередь.';
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final appState = AppStateScope.of(context);
@@ -447,80 +371,6 @@ class PrivacyScreen extends StatelessWidget {
     final isEn = appState.locale.languageCode == 'en';
     final bg = Theme.of(context).scaffoldBackgroundColor;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final pinStatus = FutureBuilder<bool>(
-      future: appState.appLockHasPin(),
-      builder: (context, snap) {
-        final hasPin = snap.data ?? false;
-        return Column(
-          children: [
-            ListTile(
-              leading: const Icon(Icons.pin_outlined),
-              title: Text(hasPin ? 'PIN-код' : 'Создать PIN-код'),
-              subtitle: Text(
-                hasPin ? 'Изменить PIN' : 'Установить PIN для блокировки',
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () async {
-                final kind = hasPin ? _PinFlowKind.change : _PinFlowKind.create;
-                final ok = await Navigator.of(context).push<bool>(
-                  MaterialPageRoute(
-                    builder: (_) => AppStateScope(
-                      notifier: appState,
-                      child: _PinFlowScreen(kind: kind),
-                    ),
-                  ),
-                );
-                if (!context.mounted) return;
-                if (ok == true) {
-                  final snack = SnackBar(
-                    content: Text(context.tr('PIN-код установлен')),
-                    action: SnackBarAction(
-                      label: context.tr('Далее'),
-                      onPressed: () {},
-                    ),
-                  );
-                  ScaffoldMessenger.of(context)
-                    ..clearSnackBars()
-                    ..showSnackBar(snack);
-                }
-              },
-            ),
-            if (hasPin) ...[
-              const Divider(height: 1),
-              ListTile(
-                leading: const Icon(Icons.refresh_outlined),
-                title: Text(context.tr('Создать новый PIN-код')),
-                subtitle: Text(context.tr('Потребуется ввести старый PIN')),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () async {
-                  final ok = await Navigator.of(context).push<bool>(
-                    MaterialPageRoute(
-                      builder: (_) => AppStateScope(
-                        notifier: appState,
-                        child: const _PinFlowScreen(kind: _PinFlowKind.change),
-                      ),
-                    ),
-                  );
-                  if (!context.mounted) return;
-                  if (ok == true) {
-                    final snack = SnackBar(
-                      content: Text(context.tr('PIN-код обновлён')),
-                      action: SnackBarAction(
-                        label: context.tr('Далее'),
-                        onPressed: () {},
-                      ),
-                    );
-                    ScaffoldMessenger.of(context)
-                      ..clearSnackBars()
-                      ..showSnackBar(snack);
-                  }
-                },
-              ),
-            ],
-          ],
-        );
-      },
-    );
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: bg,
@@ -544,68 +394,83 @@ class PrivacyScreen extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             children: [
               Card(
-                child: ListTile(
-                  leading: const Icon(Icons.description_outlined),
-                  title: Text(context.tr('Документы конфиденциальности')),
-                  subtitle: Text(
-                    context.tr(
-                      'Политика, условия использования и согласие на обработку данных',
-                    ),
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => AppStateScope(
-                        notifier: appState,
-                        child: const PrivacyDocumentsScreen(),
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.description_outlined),
+                      title: Text(
+                        context.tr('Документы конфиденциальности'),
+                      ),
+                      subtitle: Text(
+                        context.tr(
+                          'Политика, условия использования и согласие на обработку данных',
+                        ),
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => AppStateScope(
+                            notifier: appState,
+                            child: const PrivacyDocumentsScreen(),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(
+                        Icons.account_balance_wallet_outlined,
+                      ),
+                      title: Text(context.tr('Как защищены финансы')),
+                      subtitle: Text(
+                        context.tr(
+                          'Кратко о хранении финансовых данных на устройстве',
+                        ),
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const FinancePrivacyIntroScreen(),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 12),
               Card(
                 child: Column(
                   children: [
-                    SwitchListTile(
-                      secondary: const Icon(Icons.analytics_outlined),
-                      title: Text(
-                        isEn ? 'Anonymous analytics' : 'Анонимная аналитика',
-                      ),
+                    ListTile(
+                      leading: const Icon(Icons.analytics_outlined),
+                      title: Text(context.tr('Анонимная аналитика')),
                       subtitle: Text(
-                        isEn
-                            ? 'Aggregated usage events (no tasks text)'
-                            : 'Агрегированные события использования (без текста задач)',
+                        context.tr(
+                          'Агрегированные события использования (без текста задач)',
+                        ),
                       ),
-                      value: appState.consentAnalyticsEnabled,
-                      onChanged: (v) => appState.setConsentAnalyticsEnabled(v),
-                    ),
-                    const Divider(height: 1),
-                    SwitchListTile(
-                      secondary: const Icon(Icons.bug_report_outlined),
-                      title: Text(isEn ? 'Crash reports' : 'Отчёты о сбоях'),
-                      subtitle: Text(
-                        isEn
-                            ? 'Technical diagnostics to fix errors'
-                            : 'Техническая диагностика для исправления ошибок',
+                      trailing: Switch(
+                        value: appState.consentAnalyticsEnabled,
+                        onChanged: (v) =>
+                            appState.setConsentAnalyticsEnabled(v),
                       ),
-                      value: appState.consentCrashReportsEnabled,
-                      onChanged: (v) =>
-                          appState.setConsentCrashReportsEnabled(v),
+                      onTap: () => _showAnonymousAnalyticsInfoDialog(context),
                     ),
                     const Divider(height: 1),
                     ListTile(
-                      leading: const Icon(Icons.report_outlined),
-                      title: Text(
-                        isEn ? 'Send bug report' : 'Отправить баг-репорт',
-                      ),
+                      leading: const Icon(Icons.bug_report_outlined),
+                      title: Text(context.tr('Отчёты о сбоях')),
                       subtitle: Text(
-                        isEn
-                            ? 'Copy diagnostic report with recent logs'
-                            : 'Скопировать отчёт с последними логами',
+                        context.tr(
+                          'Техническая диагностика для исправления ошибок',
+                        ),
                       ),
-                      onTap: () =>
-                          _sendBugReport(context, appState, isEn: isEn),
+                      trailing: Switch(
+                        value: appState.consentCrashReportsEnabled,
+                        onChanged: (v) =>
+                            appState.setConsentCrashReportsEnabled(v),
+                      ),
+                      onTap: () => _showCrashReportsInfoDialog(context),
                     ),
                     const Divider(height: 1),
                     ListTile(
@@ -628,42 +493,31 @@ class PrivacyScreen extends StatelessWidget {
               Card(
                 child: Column(
                   children: [
-                    SwitchListTile(
-                      secondary: const Icon(Icons.lock_outline),
-                      title: Text(context.tr('Блокировка приложения')),
-                      subtitle: Text(
-                        context.tr('PIN при возврате в приложение'),
-                      ),
-                      value: lock.enabled,
-                      onChanged: (v) async {
-                        if (v) {
-                          final hasPin = await appState.appLockHasPin();
-                          if (!context.mounted) return;
-                          if (!hasPin) {
-                            final ok = await Navigator.of(context).push<bool>(
-                              MaterialPageRoute(
-                                builder: (_) => AppStateScope(
-                                  notifier: appState,
-                                  child: _PinFlowScreen(
-                                    kind: _PinFlowKind.create,
-                                  ),
-                                ),
+                    FutureBuilder<bool>(
+                      future: appState.appLockHasPin(),
+                      builder: (context, snap) {
+                        final hasPin = snap.data ?? false;
+                        return ListTile(
+                          leading: const Icon(Icons.lock_outline),
+                          title: Text(context.tr('Блокировка приложения')),
+                          subtitle: Text(
+                            !hasPin
+                                ? context.tr(
+                                    'Задайте PIN для включения блокировки',
+                                  )
+                                : lock.enabled
+                                    ? context.tr('Включено, PIN сохранён')
+                                    : context.tr('Выключено, PIN сохранён'),
+                          ),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => AppStateScope(
+                                notifier: appState,
+                                child: const _AppLockManageScreen(),
                               ),
-                            );
-                            if (ok == true) {
-                              await appState.updateLockSettings(
-                                lock.copyWith(enabled: true),
-                              );
-                            } else {
-                              await appState.updateLockSettings(
-                                lock.copyWith(enabled: false),
-                              );
-                            }
-                            return;
-                          }
-                        }
-                        await appState.updateLockSettings(
-                          lock.copyWith(enabled: v),
+                            ),
+                          ),
                         );
                       },
                     ),
@@ -674,16 +528,24 @@ class PrivacyScreen extends StatelessWidget {
                         final available = snap.data ?? false;
                         return SwitchListTile(
                           secondary: const Icon(Icons.fingerprint_outlined),
-                          title: const Text(
-                            'Разблокировка по биометрии/паролю устройства',
+                          title: Text(
+                            context.tr(
+                              'Разблокировка по биометрии/паролю устройства',
+                            ),
                           ),
                           subtitle: Text(
-                            available
-                                ? 'Опционально, вместо PIN'
-                                : 'Недоступно на этом устройстве',
+                            !available
+                                ? context.tr('Недоступно на этом устройстве')
+                                : !lock.enabled
+                                    ? context.tr(
+                                        'Сначала включите «Блокировка приложения» (пункт выше), затем можно включить биометрию.',
+                                      )
+                                    : context.tr('Опционально, вместо PIN'),
                           ),
-                          value: lock.biometricEnabled && available,
-                          onChanged: !available
+                          value: lock.enabled &&
+                              lock.biometricEnabled &&
+                              available,
+                          onChanged: !available || !lock.enabled
                               ? null
                               : (v) async {
                                   await _setBiometricsEnabled(
@@ -743,8 +605,6 @@ class PrivacyScreen extends StatelessWidget {
                         );
                       },
                     ),
-                    const Divider(height: 1),
-                    pinStatus,
                     const Divider(height: 1),
                     SwitchListTile(
                       secondary: const Icon(Icons.screenshot_monitor_outlined),
@@ -871,6 +731,170 @@ String _formatAutoLockDelay(int seconds, {required bool isEn}) {
   }
   final minuteText = minutes == 1 ? '1 минута' : '$minutes минуты';
   return 'Через $minuteText $restSeconds секунд';
+}
+
+class _AppLockManageScreen extends StatefulWidget {
+  const _AppLockManageScreen();
+
+  @override
+  State<_AppLockManageScreen> createState() => _AppLockManageScreenState();
+}
+
+class _AppLockManageScreenState extends State<_AppLockManageScreen> {
+  Future<bool>? _hasPinFuture;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _hasPinFuture ??= AppStateScope.of(context).appLockHasPin();
+  }
+
+  void _reloadHasPin() {
+    final appState = AppStateScope.of(context);
+    setState(() {
+      _hasPinFuture = appState.appLockHasPin();
+    });
+  }
+
+  Future<void> _onLockSwitch(bool v, AppLockSettings lock) async {
+    final appState = AppStateScope.of(context);
+    final nav = Navigator.of(context);
+    if (v) {
+      final hasPin = await appState.appLockHasPin();
+      if (!mounted) return;
+      if (!hasPin) {
+        final ok = await nav.push<bool>(
+          MaterialPageRoute(
+            builder: (_) => AppStateScope(
+              notifier: appState,
+              child: const _PinFlowScreen(kind: _PinFlowKind.create),
+            ),
+          ),
+        );
+        if (!mounted) return;
+        if (ok == true) {
+          await appState.updateLockSettings(lock.copyWith(enabled: true));
+          _reloadHasPin();
+        }
+        return;
+      }
+      await appState.updateLockSettings(lock.copyWith(enabled: true));
+      return;
+    }
+    final hasPin = await appState.appLockHasPin();
+    if (!mounted) return;
+    if (!hasPin) {
+      await appState.updateLockSettings(lock.copyWith(enabled: false));
+      return;
+    }
+    final ok = await nav.push<bool>(
+      MaterialPageRoute(
+        builder: (_) => AppStateScope(
+          notifier: appState,
+          child: const _PinFlowScreen(kind: _PinFlowKind.verify),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (ok == true) {
+      await appState.updateLockSettings(lock.copyWith(enabled: false));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final appState = AppStateScope.of(context);
+    final lock = appState.lockSettings;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(context.tr('Блокировка приложения')),
+      ),
+      body: FutureBuilder<bool>(
+        future: _hasPinFuture,
+        builder: (context, snap) {
+          final ready = snap.connectionState != ConnectionState.waiting;
+          final hasPin = snap.data ?? false;
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              SwitchListTile(
+                secondary: const Icon(Icons.lock_outline),
+                title: Text(context.tr('Блокировка приложения')),
+                subtitle: Text(context.tr('PIN при возврате в приложение')),
+                value: lock.enabled,
+                onChanged: !ready
+                    ? null
+                    : (v) async {
+                        await _onLockSwitch(v, lock);
+                        if (mounted) setState(() {});
+                      },
+              ),
+              if (hasPin) ...[
+                const SizedBox(height: 24),
+                Text(
+                  context.tr('Текущий PIN'),
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 8),
+                InputDecorator(
+                  decoration: const InputDecoration(
+                    border: OutlineInputBorder(),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '\u2022\u2022\u2022\u2022\u2022\u2022',
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(letterSpacing: 4),
+                        ),
+                      ),
+                      Icon(
+                        Icons.visibility_off_outlined,
+                        color: Theme.of(context).colorScheme.outline,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final updatedMsg = context.tr('PIN-код обновлён');
+                    final ok = await Navigator.of(context).push<bool>(
+                      MaterialPageRoute(
+                        builder: (_) => AppStateScope(
+                          notifier: appState,
+                          child: const _PinFlowScreen(
+                            kind: _PinFlowKind.change,
+                          ),
+                        ),
+                      ),
+                    );
+                    if (!mounted) return;
+                    if (ok == true) {
+                      _reloadHasPin();
+                      messenger.showSnackBar(
+                        SnackBar(content: Text(updatedMsg)),
+                      );
+                    }
+                  },
+                  child: Text(context.tr('Изменить PIN-код')),
+                ),
+              ] else ...[
+                const SizedBox(height: 16),
+                Text(
+                  context.tr('Включите переключатель выше, чтобы создать PIN.'),
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
 }
 
 class _PinFlowScreen extends StatefulWidget {
