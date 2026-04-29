@@ -70,6 +70,7 @@ class BugReportService {
     };
 
     final client = HttpClient();
+    client.connectionTimeout = const Duration(seconds: 25);
     try {
       final req = await client.postUrl(uri);
       req.headers.contentType = ContentType.json;

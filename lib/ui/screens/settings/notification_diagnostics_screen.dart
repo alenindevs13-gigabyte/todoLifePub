@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../l10n/app_strings.dart';
+import '../../../app_state.dart';
 import '../../../services/android_system_settings.dart';
 import '../../scope/app_state_scope.dart';
 import 'settings_section_back_button.dart';
@@ -18,6 +19,20 @@ class _NotificationDiagnosticsScreenState
     extends State<NotificationDiagnosticsScreen> {
   String? _lastError;
   bool _sendingTest = false;
+  bool _stepMarked = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_stepMarked) return;
+    _stepMarked = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      AppStateScope.of(
+        context,
+      ).markFirstStepComplete(AppState.firstStepNotifications);
+    });
+  }
 
   Future<void> _open(Future<void> Function() action) async {
     setState(() => _lastError = null);

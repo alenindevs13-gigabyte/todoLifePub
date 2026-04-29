@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../app_state.dart';
 import '../../../l10n/app_strings.dart';
 import '../../scope/app_state_scope.dart';
 import 'deposit_calculator_screen.dart';
@@ -18,6 +20,7 @@ class FinanceRootScreen extends StatefulWidget {
 class _FinanceRootScreenState extends State<FinanceRootScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
+  bool _financeStepMarked = false;
 
   @override
   void initState() {
@@ -38,15 +41,16 @@ class _FinanceRootScreenState extends State<FinanceRootScreen>
       return FinancePrivacyIntroCard(
         acceptLabel: context.tr('Понятно, открыть финансы'),
         onAccepted: appState.dismissFinancePrivacyIntro,
-        onDetails: () => Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => AppStateScope(
-              notifier: appState,
-              child: const FinancePrivacyIntroScreen(),
-            ),
-          ),
-        ),
+        onDetails: () => context.push('/settings/privacy'),
       );
+    }
+    if (!_financeStepMarked &&
+        !appState.completedFirstStepIds.contains(AppState.firstStepFinance)) {
+      _financeStepMarked = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        appState.markFirstStepComplete(AppState.firstStepFinance);
+      });
     }
 
     return Column(

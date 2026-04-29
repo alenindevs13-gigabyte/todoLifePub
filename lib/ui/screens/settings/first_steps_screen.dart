@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../l10n/app_strings.dart';
+import '../../scope/app_state_scope.dart';
 import 'settings_section_back_button.dart';
 
 class FirstStepsScreen extends StatelessWidget {
@@ -9,14 +10,8 @@ class FirstStepsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const steps = [
-      ('Создайте первую ежедневную задачу', '/tasks?kind=daily'),
-      ('Добавьте событие в календарь', '/calendar'),
-      ('Создайте привычку в календаре', '/calendar'),
-      ('Настройте раздел финансов', '/finance'),
-      ('Проверьте уведомления', '/settings/notifications'),
-      ('Включите PIN или биометрию', '/settings/privacy'),
-    ];
+    final appState = AppStateScope.of(context);
+    final steps = appState.pendingFirstSteps;
 
     return Scaffold(
       appBar: AppBar(
@@ -40,19 +35,55 @@ class FirstStepsScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            Card(
-              child: Column(
-                children: [
-                  for (final step in steps)
-                    ListTile(
-                      leading: const Icon(Icons.radio_button_unchecked),
-                      title: Text(context.tr(step.$1)),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => context.go(step.$2),
-                    ),
-                ],
+            if (steps.isEmpty)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Icon(Icons.verified_outlined, size: 42),
+                      const SizedBox(height: 12),
+                      Text(
+                        context.tr(
+                          'Вы уже ознакомились с основными возможностями todoLife.',
+                        ),
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        context.tr(
+                          'Можно сбросить обучение и пройти быстрый старт заново.',
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: () async {
+                          await appState.resetFirstStepsTraining();
+                        },
+                        child: Text(context.tr('Начать обучение заново')),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else
+              Card(
+                child: Column(
+                  children: [
+                    for (final step in steps)
+                      ListTile(
+                        leading: const Icon(Icons.radio_button_unchecked),
+                        title: Text(context.tr(step.titleKey)),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.go(step.route),
+                      ),
+                  ],
+                ),
               ),
-            ),
           ],
         ),
       ),

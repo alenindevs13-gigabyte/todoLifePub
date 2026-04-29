@@ -50,3 +50,6 @@ app.*.map.json
 # Android signing (DO NOT COMMIT)
 key.properties
 **/*.jks
+
+# Public-facing copy (separate Git repository on disk)
+todoLifePub/

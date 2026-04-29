@@ -10,6 +10,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'app_state.dart';
+import 'l10n/app_strings.dart';
 import 'router/app_router.dart';
 import 'services/notifications_service.dart';
 import 'services/user_storage.dart';
@@ -67,6 +68,8 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> {
   late final AppRouter _appRouter = AppRouter(widget.appState);
+  bool _firstStepsPromptShowing = false;
+  bool _crashApologySnackQueued = false;
   AppLifecycleState? _lifecycle;
   late final _LifecycleObserver _observer = _LifecycleObserver(
     widget.appState,
@@ -125,6 +128,41 @@ class _MyAppState extends State<MyApp> {
                 _lifecycle == AppLifecycleState.inactive ||
                 _lifecycle == AppLifecycleState.paused;
             final showOnboarding = widget.appState.showPrivacyOnboarding;
+            final canShowFirstStepsPrompt =
+                widget.appState.shouldOfferFirstSteps &&
+                !showOnboarding &&
+                !locked &&
+                !shouldObscure &&
+                !_firstStepsPromptShowing;
+            if (canShowFirstStepsPrompt) {
+              _firstStepsPromptShowing = true;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (!mounted) return;
+                _showFirstStepsOffer();
+              });
+            }
+            if (!widget.appState.crashApologySnackPending) {
+              _crashApologySnackQueued = false;
+            }
+            if (widget.appState.crashApologySnackPending &&
+                !_crashApologySnackQueued) {
+              _crashApologySnackQueued = true;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (!mounted) return;
+                widget.appState.clearCrashApologySnackPending();
+                _crashApologySnackQueued = false;
+                final ctx = _appRouter.rootNavigatorKey.currentContext;
+                if (ctx == null) return;
+                final messenger = ScaffoldMessenger.maybeOf(ctx);
+                messenger?.showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      '${ctx.tr('Произошла ошибка')}\n\n${ctx.tr('Мы получили технический отчёт о недавнем сбое. Если не было сети, отчёт будет отправлен при следующем подключении. Приносим извинения за неудобства — мы учтём сбой и продолжим улучшать todoLife.')}',
+                    ),
+                  ),
+                );
+              });
+            }
             return Stack(
               children: [
                 if (child != null) child,
@@ -156,6 +194,57 @@ class _MyAppState extends State<MyApp> {
         );
       },
     );
+  }
+
+  Future<void> _showFirstStepsOffer() async {
+    final context = _appRouter.rootNavigatorKey.currentContext;
+    if (context == null) {
+      _firstStepsPromptShowing = false;
+      return;
+    }
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(context.tr('Пройти быстрый старт?')),
+        content: Text(
+          context.tr(
+            'Короткое обучение поможет пройти основные разделы todoLife.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(context.tr('Не сейчас')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(context.tr('Пройти')),
+          ),
+        ],
+      ),
+    );
+    _firstStepsPromptShowing = false;
+    if (!mounted) return;
+    if (accepted == true) {
+      await widget.appState.acceptFirstStepsOffer();
+      if (!mounted) return;
+      _appRouter.router.go('/settings/first-steps');
+      return;
+    }
+    await widget.appState.dismissFirstStepsOffer();
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger
+      ?..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            context.tr(
+              'Быстрый старт можно пройти позже: Настройки → Первые шаги.',
+            ),
+          ),
+        ),
+      );
   }
 }
 
@@ -288,6 +377,8 @@ class _LifecycleObserver extends WidgetsBindingObserver {
         break;
       case AppLifecycleState.resumed:
         appState.onAppResumed();
+        // ignore: discarded_futures
+        appState.flushBugReportsQueue();
         break;
       case AppLifecycleState.hidden:
       case AppLifecycleState.detached:

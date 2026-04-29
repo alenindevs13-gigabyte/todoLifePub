@@ -37,10 +37,22 @@ class _PrivacyOnboardingScreenState extends State<PrivacyOnboardingScreen> {
           'Создавайте события, включайте напоминания и закрепляйте привычки на главном экране.',
     ),
     (
+      icon: Icons.account_balance_wallet_outlined,
+      title: 'Финансы',
+      text:
+          'Планируйте средства, рассчитывайте вклад и цель накоплений. Финансовые данные остаются на устройстве и относятся к чувствительным.',
+    ),
+    (
       icon: Icons.settings_outlined,
       title: 'Настройки',
       text:
           'Настройте тему, язык, уведомления, архив задач и защиту данных. После обучения предложим установить PIN.',
+    ),
+    (
+      icon: Icons.privacy_tip_outlined,
+      title: 'Конфиденциальность и отчёты',
+      text:
+          'Отчёты о сбоях в разделе «Конфиденциальность» управляют автоматической отправкой: если они выключены, на сервер ничего не уходит само и очередь автоотчётов не пополняется. Краткие технические записи об ошибках могут храниться только на устройстве, чтобы при ручной отправке баг-репорта можно было приложить диагностику; наружу данные уходят только по вашему действию.',
     ),
   ];
 
@@ -64,10 +76,22 @@ class _PrivacyOnboardingScreenState extends State<PrivacyOnboardingScreen> {
           'Create events, enable reminders, and pin habit trackers to the home screen.',
     ),
     (
+      icon: Icons.account_balance_wallet_outlined,
+      title: 'Finance',
+      text:
+          'Plan funds, calculate deposits, and estimate savings goals. Financial data stays on your device and is treated as sensitive.',
+    ),
+    (
       icon: Icons.settings_outlined,
       title: 'Settings',
       text:
           'Adjust theme, language, notifications, archive cleanup, and data protection. We will offer a PIN after onboarding.',
+    ),
+    (
+      icon: Icons.privacy_tip_outlined,
+      title: 'Privacy and reports',
+      text:
+          'Crash reports under Privacy control automatic sending: when off, nothing is sent automatically and the auto-report queue is not filled. Brief technical error notes may still be kept on-device so a manual bug report can include diagnostics; data leaves the device only if you choose to send a report yourself.',
     ),
   ];
 
@@ -153,24 +177,30 @@ class _PrivacyOnboardingScreenState extends State<PrivacyOnboardingScreen> {
                             ],
                           ),
                           const SizedBox(height: 20),
-                          FilledButton(
-                            onPressed: () {
-                              if (isLast) {
-                                setState(() => _showPinOffer = true);
-                              } else {
-                                setState(() => _page++);
-                              }
-                            },
-                            child: Text(
-                              isLast
-                                  ? (isEn ? 'Finish' : 'Завершить')
-                                  : (isEn ? 'Next' : 'Далее'),
+                          _OnboardingActionButton(
+                            child: FilledButton(
+                              onPressed: () {
+                                if (isLast) {
+                                  setState(() => _showPinOffer = true);
+                                } else {
+                                  setState(() => _page++);
+                                }
+                              },
+                              child: Text(
+                                isLast
+                                    ? (isEn ? 'Finish' : 'Завершить')
+                                    : (isEn ? 'Next' : 'Далее'),
+                              ),
                             ),
                           ),
-                          TextButton(
-                            onPressed: () =>
-                                setState(() => _showPinOffer = true),
-                            child: Text(isEn ? 'Skip tutorial' : 'Пропустить'),
+                          _OnboardingActionButton(
+                            child: TextButton(
+                              onPressed: () =>
+                                  setState(() => _showPinOffer = true),
+                              child: Text(
+                                isEn ? 'Skip tutorial' : 'Пропустить',
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -227,16 +257,21 @@ class _PrivacyOnboardingScreenState extends State<PrivacyOnboardingScreen> {
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 16),
-                        FilledButton(
-                          onPressed: () => setState(() => _showPinSetup = true),
-                          child: Text(isEn ? 'Set PIN' : 'Установить PIN'),
+                        _OnboardingActionButton(
+                          child: FilledButton(
+                            onPressed: () =>
+                                setState(() => _showPinSetup = true),
+                            child: Text(isEn ? 'Set PIN' : 'Установить PIN'),
+                          ),
                         ),
                         const SizedBox(height: 8),
-                        OutlinedButton(
-                          onPressed: () async {
-                            await appState.dismissPrivacyOnboarding();
-                          },
-                          child: Text(isEn ? 'Skip for now' : 'Позже'),
+                        _OnboardingActionButton(
+                          child: OutlinedButton(
+                            onPressed: () async {
+                              await appState.dismissPrivacyOnboarding();
+                            },
+                            child: Text(isEn ? 'Skip for now' : 'Позже'),
+                          ),
                         ),
                         const SizedBox(height: 8),
                         Text(
@@ -281,6 +316,23 @@ class _OnboardingSystemChrome extends StatelessWidget {
             : Brightness.dark,
       ),
       child: ColoredBox(color: background, child: child),
+    );
+  }
+}
+
+class _OnboardingActionButton extends StatelessWidget {
+  const _OnboardingActionButton({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.center,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 280),
+        child: SizedBox(width: double.infinity, child: child),
+      ),
     );
   }
 }
@@ -468,28 +520,35 @@ class _PinSetupPageState extends State<_PinSetupPage> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      FilledButton(
-                        onPressed: _busy ? null : _save,
-                        child: _busy
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : Text(isEn ? 'Set PIN' : 'Установить PIN'),
+                      _OnboardingActionButton(
+                        child: FilledButton(
+                          onPressed: _busy ? null : _save,
+                          child: _busy
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : Text(isEn ? 'Set PIN' : 'Установить PIN'),
+                        ),
                       ),
                       const SizedBox(height: 8),
-                      OutlinedButton(
-                        onPressed: _busy ? null : widget.onBack,
-                        child: Text(isEn ? 'Back' : 'Назад'),
+                      _OnboardingActionButton(
+                        child: OutlinedButton(
+                          onPressed: _busy ? null : widget.onBack,
+                          child: Text(isEn ? 'Back' : 'Назад'),
+                        ),
                       ),
-                      TextButton(
-                        onPressed: _busy
-                            ? null
-                            : () => widget.appState.dismissPrivacyOnboarding(),
-                        child: Text(isEn ? 'Set later' : 'Установить позже'),
+                      _OnboardingActionButton(
+                        child: TextButton(
+                          onPressed: _busy
+                              ? null
+                              : () =>
+                                    widget.appState.dismissPrivacyOnboarding(),
+                          child: Text(isEn ? 'Set later' : 'Установить позже'),
+                        ),
                       ),
                     ],
                   ),

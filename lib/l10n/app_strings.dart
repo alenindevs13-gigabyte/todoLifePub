@@ -120,6 +120,13 @@ const _en = <String, String>{
   'Настройки': 'Settings',
   'Первые шаги': 'First steps',
   'Быстрый старт': 'Quick start',
+  'Пройти быстрый старт?': 'Start quick start?',
+  'Короткое обучение поможет пройти основные разделы todoLife.':
+      'A short guide will help you explore the main todoLife sections.',
+  'Не сейчас': 'Not now',
+  'Пройти': 'Start',
+  'Быстрый старт можно пройти позже: Настройки → Первые шаги.':
+      'You can start quick start later: Settings → First steps.',
   'Этот список помогает пройти основные разделы приложения после обучения.':
       'This checklist helps you explore the main sections after onboarding.',
   'Создайте первую ежедневную задачу': 'Create your first daily task',
@@ -128,6 +135,14 @@ const _en = <String, String>{
   'Настройте раздел финансов': 'Set up Finance',
   'Проверьте уведомления': 'Check notifications',
   'Включите PIN или биометрию': 'Enable PIN or biometrics',
+  'Вы уже ознакомились с основными возможностями todoLife.':
+      'You are already familiar with the main todoLife features.',
+  'Можно сбросить обучение и пройти быстрый старт заново.':
+      'You can reset training and go through quick start again.',
+  'Начать обучение заново': 'Start training again',
+  'Произошла ошибка': 'Something went wrong',
+  'Мы получили технический отчёт о недавнем сбое. Если не было сети, отчёт будет отправлен при следующем подключении. Приносим извинения за неудобства — мы учтём сбой и продолжим улучшать todoLife.':
+      'We received a technical report about the recent problem. If you were offline, it will send when you reconnect. We are sorry for the inconvenience — we will use it to improve todoLife.',
   'Уведомления': 'Notifications',
   'Проверка надёжности': 'Reliability check',
   'Если уведомления не приходят, проверьте системное разрешение, звук, вибрацию и ограничения батареи для todoLife.':

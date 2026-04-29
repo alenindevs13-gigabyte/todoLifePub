@@ -19,8 +19,10 @@ class AppRouter {
   AppRouter(this.appState);
 
   final AppState appState;
+  final rootNavigatorKey = GlobalKey<NavigatorState>();
 
   late final GoRouter router = GoRouter(
+    navigatorKey: rootNavigatorKey,
     routes: [
       GoRoute(
         path: '/finance/salary',

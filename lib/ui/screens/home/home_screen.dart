@@ -684,7 +684,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
                     if (hiddenHomeHabits.isNotEmpty)
                       Positioned(
-                        left: -18,
+                        left: 0,
                         top: activeHabits.isEmpty ? 72 : 142,
                         child: _HiddenHabitsHandle(
                           count: hiddenHomeHabits.length,
@@ -848,50 +848,55 @@ class _HiddenHabitsHandle extends StatelessWidget {
       onHorizontalDragEnd: (_) => onReveal(),
       onVerticalDragEnd: (_) => onReveal(),
       child: SizedBox(
-        width: 52,
-        height: 52,
-        child: Center(
-          child: Transform.rotate(
-            angle: math.pi / 4,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                child: Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.12),
-                    border: Border.all(
+        width: 34,
+        height: 76,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: ClipRRect(
+            borderRadius: const BorderRadius.horizontal(
+              right: Radius.circular(16),
+            ),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+              child: Container(
+                width: 24,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.10),
+                  border: Border(
+                    top: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.18),
+                    ),
+                    right: BorderSide(
                       color: Colors.white.withValues(alpha: 0.24),
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.18),
-                        blurRadius: 18,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
-                  ),
-                  child: Transform.rotate(
-                    angle: -math.pi / 4,
-                    child: Center(
-                      child: count > 1
-                          ? Text(
-                              '$count',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            )
-                          : const Icon(
-                              Icons.visibility_outlined,
-                              color: Colors.white,
-                              size: 17,
-                            ),
+                    bottom: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.18),
                     ),
                   ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.12),
+                      blurRadius: 14,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: Center(
+                  child: count > 1
+                      ? Text(
+                          '$count',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        )
+                      : const Icon(
+                          Icons.visibility_outlined,
+                          color: Colors.white,
+                          size: 15,
+                        ),
                 ),
               ),
             ),

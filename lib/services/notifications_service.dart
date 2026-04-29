@@ -193,6 +193,54 @@ class NotificationsService {
     );
   }
 
+  Future<void> showFirstStepsCompleted({required bool isEn}) async {
+    if (kIsWeb) return;
+    final androidDetails = AndroidNotificationDetails(
+      'first_steps_completed',
+      'First steps completed',
+      channelDescription: 'Shown after completing quick start training',
+      importance: Importance.max,
+      priority: Priority.high,
+      playSound: true,
+      enableVibration: true,
+      channelShowBadge: false,
+    );
+    await _plugin.show(
+      id: _nextNotificationId(),
+      title: isEn ? 'Quick start completed' : 'Быстрый старт пройден',
+      body: isEn
+          ? 'You are familiar with the main todoLife features.'
+          : 'Вы ознакомились с основными возможностями todoLife.',
+      notificationDetails: NotificationDetails(android: androidDetails),
+      payload: 'first_steps_completed',
+    );
+  }
+
+  /// Shown on next launch after an app error was captured and queued for the bug-report server.
+  Future<void> showCrashRecoveryApology({
+    required String title,
+    required String body,
+  }) async {
+    if (kIsWeb) return;
+    final androidDetails = AndroidNotificationDetails(
+      'crash_recovery',
+      'Recovering from errors',
+      channelDescription: 'Informs you after an error report was saved or sent',
+      importance: Importance.high,
+      priority: Priority.high,
+      playSound: true,
+      enableVibration: true,
+      channelShowBadge: false,
+    );
+    await _plugin.show(
+      id: _nextNotificationId(),
+      title: title,
+      body: body,
+      notificationDetails: NotificationDetails(android: androidDetails),
+      payload: 'crash_recovery',
+    );
+  }
+
   int _nextNotificationId() {
     _notificationNonce = (_notificationNonce + 1) & 0xFFFF;
     final nowPart = DateTime.now().microsecondsSinceEpoch & 0x7FFF0000;

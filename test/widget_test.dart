@@ -6,7 +6,6 @@
 // tree, read text, and verify that the values of widget properties are correct.
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 
@@ -14,26 +13,38 @@ import 'package:todolife/app_state.dart';
 import 'package:todolife/main.dart';
 import 'package:todolife/models/calendar_event.dart';
 import 'package:todolife/services/user_storage.dart';
+import 'package:todolife/ui/screens/settings/first_steps_screen.dart';
 import 'package:todolife/ui/screens/finance/salary_split_screen.dart';
 import 'package:todolife/ui/screens/settings/settings_screen.dart';
 import 'package:todolife/ui/screens/tasks/task_list_screen.dart';
 
+import 'widget_test_common.dart';
+
 void main() {
-  Future<AppState> pumpApp(WidgetTester tester) async {
-    await initializeDateFormatting('ru_RU');
+  setUpAll(() async {
+    await initWidgetTestBinding();
+  });
+
+  Future<AppState> pumpApp(
+    WidgetTester tester, {
+    bool showFirstStepsPrompt = false,
+  }) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final storage = await UserStorage.open();
     final appState = AppState(storage);
     await appState.init();
+    if (!showFirstStepsPrompt) {
+      await appState.dismissFirstStepsOffer();
+    }
     await tester.pumpWidget(MyApp(appState: appState));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
     return appState;
   }
 
   Future<void> acceptFinanceIntro(WidgetTester tester) async {
     final button = find.text('Понятно, открыть финансы');
     await tester.tap(button);
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
   }
 
   testWidgets('App renders bottom navigation items', (
@@ -54,12 +65,12 @@ void main() {
 
     // Daily tasks.
     await tester.tap(find.text('Задачи'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
     expect(find.textContaining('Сегодня:'), findsOneWidget);
 
     // Salary split.
     await tester.tap(find.text('Финансы'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
     await acceptFinanceIntro(tester);
     expect(
       find.byWidgetPredicate(
@@ -70,13 +81,13 @@ void main() {
 
     // Calendar.
     await tester.tap(find.text('Календарь'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
     expect(find.text('Пн'), findsOneWidget);
     expect(find.text('Вс'), findsOneWidget);
 
     // Settings.
     await tester.tap(find.text('Настройки'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
     expect(find.byType(SettingsScreen), findsOneWidget);
   });
 
@@ -86,7 +97,7 @@ void main() {
     await pumpApp(tester);
 
     await tester.tap(find.text('Финансы'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
 
     expect(find.text('Финансы под вашей защитой'), findsOneWidget);
     expect(
@@ -105,6 +116,84 @@ void main() {
     );
   });
 
+  testWidgets('First steps: prompt can be dismissed and remains in Settings', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester, showFirstStepsPrompt: true);
+
+    expect(find.text('Пройти быстрый старт?'), findsOneWidget);
+    await tester.tap(find.text('Не сейчас'));
+    await pumpSettleFast(tester);
+
+    expect(find.text('Пройти быстрый старт?'), findsNothing);
+    expect(
+      find.text('Быстрый старт можно пройти позже: Настройки → Первые шаги.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Настройки'));
+    await pumpSettleFast(tester);
+    await tester.tap(find.text('Первые шаги'));
+    await pumpSettleFast(tester);
+
+    expect(find.byType(FirstStepsScreen), findsOneWidget);
+    expect(find.text('Создайте первую ежедневную задачу'), findsOneWidget);
+  });
+
+  testWidgets('First steps: accepting prompt opens checklist', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester, showFirstStepsPrompt: true);
+
+    await tester.tap(find.text('Пройти'));
+    await pumpSettleFast(tester);
+
+    expect(find.byType(FirstStepsScreen), findsOneWidget);
+    expect(find.text('Быстрый старт'), findsOneWidget);
+  });
+
+  testWidgets('First steps: completed step disappears', (
+    WidgetTester tester,
+  ) async {
+    final appState = await pumpApp(tester, showFirstStepsPrompt: true);
+
+    await tester.tap(find.text('Не сейчас'));
+    await pumpSettleFast(tester);
+    await appState.markFirstStepComplete(AppState.firstStepDailyTask);
+    await tester.tap(find.text('Настройки'));
+    await pumpSettleFast(tester);
+    await tester.tap(find.text('Первые шаги'));
+    await pumpSettleFast(tester);
+
+    expect(find.text('Создайте первую ежедневную задачу'), findsNothing);
+    expect(find.text('Добавьте событие в календарь'), findsOneWidget);
+  });
+
+  testWidgets('First steps: completed state and reset work', (
+    WidgetTester tester,
+  ) async {
+    final appState = await pumpApp(tester, showFirstStepsPrompt: true);
+
+    await tester.tap(find.text('Не сейчас'));
+    await pumpSettleFast(tester);
+    for (final step in AppState.firstStepDefinitions) {
+      await appState.markFirstStepComplete(step.id);
+    }
+    await tester.tap(find.text('Настройки'));
+    await pumpSettleFast(tester);
+    await tester.tap(find.text('Первые шаги'));
+    await pumpSettleFast(tester);
+
+    expect(
+      find.text('Вы уже ознакомились с основными возможностями todoLife.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Начать обучение заново'));
+    await pumpSettleFast(tester);
+
+    expect(find.text('Создайте первую ежедневную задачу'), findsOneWidget);
+  });
+
   testWidgets('Task edit screen opens from daily task list', (
     WidgetTester tester,
   ) async {
@@ -112,17 +201,17 @@ void main() {
 
     // Daily -> +
     await tester.tap(find.text('Задачи'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
     await tester.tap(find.byIcon(Icons.add));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
     await tester.tap(find.text('Задача на день'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
     expect(find.text('Новая задача'), findsOneWidget);
 
     // Save to return (edit route is opened via go(), no back stack).
     await tester.enterText(find.byType(TextField).first, 'Тест');
     await tester.tap(find.text('Сохранить'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
   });
 
   testWidgets(
@@ -131,7 +220,7 @@ void main() {
       await pumpApp(tester);
 
       await tester.tap(find.text('Финансы'));
-      await tester.pumpAndSettle();
+      await pumpSettleFast(tester);
       await acceptFinanceIntro(tester);
       expect(
         find.byWidgetPredicate(
@@ -153,13 +242,13 @@ void main() {
         (w) => w is TextField && w.decoration?.labelText == 'Средства',
       );
       await tester.enterText(salaryField, '100000');
-      await tester.pumpAndSettle();
+      await pumpSettleFast(tester);
 
       expect(find.text('Суммы по категориям'), findsOneWidget);
 
       // Tap percent helper on first category to auto-fill.
       await tester.tap(find.text('10%').first);
-      await tester.pumpAndSettle();
+      await pumpSettleFast(tester);
       expect(find.textContaining('Подстановка: 10%'), findsWidgets);
 
       // Scroll down to the save button.
@@ -173,7 +262,7 @@ void main() {
         scrollable: financeScroll,
       );
       await tester.tap(saveButton);
-      await tester.pumpAndSettle();
+      await pumpSettleFast(tester);
       expect(find.text('Сохраненные бюджеты'), findsOneWidget);
 
       // Delete saved budget.
@@ -183,9 +272,9 @@ void main() {
         scrollable: financeScroll,
       );
       await tester.tap(find.byTooltip('Удалить').first);
-      await tester.pumpAndSettle();
+      await pumpSettleFast(tester);
       await tester.tap(find.text('Удалить'));
-      await tester.pumpAndSettle();
+      await pumpSettleFast(tester);
 
       // Reset allocations.
       await tester.scrollUntilVisible(
@@ -194,9 +283,9 @@ void main() {
         scrollable: financeScroll,
       );
       await tester.tap(find.text('Сбросить значения'));
-      await tester.pumpAndSettle();
+      await pumpSettleFast(tester);
       await tester.tap(find.text('Сбросить'));
-      await tester.pumpAndSettle();
+      await pumpSettleFast(tester);
       expect(find.textContaining('Подстановка: —'), findsWidgets);
     },
   );
@@ -207,20 +296,20 @@ void main() {
     await pumpApp(tester);
 
     await tester.tap(find.text('Задачи'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
     await tester.tap(find.byIcon(Icons.add));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
     await tester.tap(find.text('Задача на день'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
     expect(find.text('Новая задача'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).first, 'Несохранено');
     await tester.tap(find.byIcon(Icons.arrow_back));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
 
     expect(find.text('Изменения не сохранены'), findsOneWidget);
     await tester.tap(find.text('Остаться'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
     expect(find.text('Новая задача'), findsOneWidget);
   });
 
@@ -230,22 +319,22 @@ void main() {
     await pumpApp(tester);
 
     await tester.tap(find.text('Задачи'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
 
     // Create long task via FAB menu.
     await tester.tap(find.byIcon(Icons.add));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
     await tester.tap(find.text('Долгосрочная задача'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
 
     await tester.enterText(find.byType(TextField).first, 'Цель');
     await tester.tap(find.text('Сохранить'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
 
     // Segmented appears once long tasks exist.
     expect(find.text('Долгосрочные'), findsOneWidget);
     await tester.tap(find.text('Долгосрочные'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
     expect(find.text('Цель'), findsOneWidget);
   });
 
@@ -261,13 +350,13 @@ void main() {
     expect(appState.tasks(TaskKind.daily).first.done, isTrue);
 
     await tester.tap(find.text('Задачи'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
     expect(find.text('Выпить воду'), findsOneWidget);
     final checkbox = tester.widget<Checkbox>(find.byType(Checkbox).first);
     expect(checkbox.onChanged, isNull);
 
     await appState.archiveTask(TaskKind.daily, taskId, reason: 'manual_delete');
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
     expect(appState.tasks(TaskKind.daily), isEmpty);
     expect(appState.archivedTasks.single.text, 'Выпить воду');
     expect(find.text('Архив'), findsOneWidget);
@@ -284,19 +373,19 @@ void main() {
       repeatDaily: true,
     );
     await tester.tap(find.text('Задачи'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
 
     expect(find.text('Повторяется каждый день'), findsOneWidget);
     await tester.tap(find.byTooltip('Пропустить сегодня'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
     await tester.tap(find.text('Пропустить'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
 
     expect(appState.tasks(TaskKind.daily), isEmpty);
     expect(appState.archivedTasks.single.text, 'Зарядка');
     expect(appState.archivedTasks.single.reason, 'daily_skipped');
     await tester.tap(find.text('Архив'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
     expect(find.textContaining('пропущена'), findsOneWidget);
   });
 
@@ -313,10 +402,10 @@ void main() {
       text: 'Просроченная цель',
       deadlineDateKey: yesterdayKey,
     );
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
 
     await tester.tap(find.text('Задачи'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
 
     expect(
       find.text('Просроченная долгосрочная задача перенесена в архив'),
@@ -326,7 +415,7 @@ void main() {
     expect(appState.archivedTasks.single.text, 'Просроченная цель');
 
     await tester.tap(find.text('Архив'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
     expect(find.text('Просроченная цель'), findsOneWidget);
     expect(find.textContaining('просрочен дедлайн'), findsOneWidget);
   });
@@ -349,17 +438,17 @@ void main() {
         createdAtMs: DateTime.now().millisecondsSinceEpoch,
       ),
     );
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
 
     await tester.tap(find.text('Календарь'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
 
     // Open today's day view by tapping the day number.
     final dayCell = find.text('${now.day}').first;
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -220));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
     await tester.tap(dayCell, warnIfMissed: false);
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
 
     expect(find.text('Встреча'), findsOneWidget);
     expect(find.textContaining('09:00–09:30'), findsOneWidget);
@@ -371,13 +460,13 @@ void main() {
     await pumpApp(tester);
 
     await tester.tap(find.text('Календарь'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
     await tester.tap(find.text('Привычки'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
     expect(find.text('Создать привычку'), findsOneWidget);
 
     await tester.tap(find.text('Создать привычку'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
     await tester.enterText(
       find.byWidgetPredicate(
         (w) => w is TextField && w.decoration?.labelText == 'Название привычки',
@@ -385,14 +474,14 @@ void main() {
       'Вода',
     );
     await tester.tap(find.text('Сохранить'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
 
     expect(find.text('Вода'), findsOneWidget);
     expect(find.textContaining('Дней подряд:'), findsOneWidget);
     expect(find.text('Сбросить все привычки'), findsOneWidget);
 
     await tester.tap(find.text('Вода'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
     expect(find.text('Редактирование привычки'), findsOneWidget);
     await tester.enterText(
       find.byWidgetPredicate(
@@ -401,20 +490,20 @@ void main() {
       'Вода утром',
     );
     await tester.tap(find.text('Сохранить изменения'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
     expect(find.text('Вода утром'), findsOneWidget);
 
     await tester.tap(find.text('Главная'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
     expect(find.text('Вода утром'), findsOneWidget);
     expect(find.text('ДНЕЙ'), findsOneWidget);
 
     await tester.tap(find.text('Календарь'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
     await tester.tap(find.text('Сбросить все привычки'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
     await tester.tap(find.text('Сбросить'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
     expect(find.text('Привычек пока нет'), findsOneWidget);
   });
 
@@ -426,11 +515,11 @@ void main() {
     final now = DateTime.now();
     // Tap on today's day number in the mini week calendar.
     await tester.tap(find.text('${now.day}').first, warnIfMissed: false);
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
 
     expect(find.text('Создать событие?'), findsOneWidget);
     await tester.tap(find.text('Да'));
-    await tester.pumpAndSettle();
+    await pumpSettleFast(tester);
 
     expect(find.text('Новое событие'), findsOneWidget);
     expect(find.text('Сохранить'), findsOneWidget);

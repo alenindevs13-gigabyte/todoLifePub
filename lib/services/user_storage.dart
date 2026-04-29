@@ -22,6 +22,10 @@ class UserStorage {
   static const _kLanguage = 'app_language_v1'; // 'ru' | 'en'
   static const _kPrivacyOnboardingShown = 'privacy_onboarding_shown_v1';
   static const _kFinancePrivacyIntroShown = 'finance_privacy_intro_shown_v1';
+  static const _kFirstStepsOfferHandled = 'first_steps_offer_handled_v1';
+  static const _kFirstStepsCompletedJson = 'first_steps_completed_json_v1';
+  static const _kFirstStepsCompletionNotified =
+      'first_steps_completion_notified_v1';
   static const _kTasksDaily = 'tasks_daily_v1';
   static const _kTasksLong = 'tasks_long_v1';
   static const _kTasksArchive = 'tasks_archive_v1';
@@ -51,6 +55,8 @@ class UserStorage {
   static const _kAnalyticsCountersJson = 'analytics_counters_json_v1';
   static const _kBugLogJson = 'bug_log_json_v1';
   static const _kBugReportQueueJson = 'bug_report_queue_json_v1';
+  static const _kCrashApologyPending = 'crash_apology_pending_v1';
+  static const _kAutoCrashReportLastMs = 'auto_crash_report_last_ms_v1';
 
   // Sensitive: PIN hash and user content with tasks, calendar, habits, finance.
   static const _kPrivacyPinHash = 'privacy_pin_hash_v1';
@@ -100,6 +106,35 @@ class UserStorage {
       _p.getBool(_kFinancePrivacyIntroShown) ?? false;
   Future<void> saveFinancePrivacyIntroShown(bool v) =>
       _p.setBool(_kFinancePrivacyIntroShown, v);
+
+  bool loadFirstStepsOfferHandled() =>
+      _p.getBool(_kFirstStepsOfferHandled) ?? false;
+  Future<void> saveFirstStepsOfferHandled(bool v) =>
+      _p.setBool(_kFirstStepsOfferHandled, v);
+
+  Set<String> loadCompletedFirstSteps() {
+    final raw = _p.getString(_kFirstStepsCompletedJson);
+    if (raw == null || raw.trim().isEmpty) return <String>{};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return <String>{};
+      return decoded
+          .whereType<String>()
+          .map((s) => s.trim())
+          .where((s) => s.isNotEmpty)
+          .toSet();
+    } catch (_) {
+      return <String>{};
+    }
+  }
+
+  Future<void> saveCompletedFirstSteps(Set<String> ids) =>
+      _p.setString(_kFirstStepsCompletedJson, jsonEncode(ids.toList()));
+
+  bool loadFirstStepsCompletionNotified() =>
+      _p.getBool(_kFirstStepsCompletionNotified) ?? false;
+  Future<void> saveFirstStepsCompletionNotified(bool v) =>
+      _p.setBool(_kFirstStepsCompletionNotified, v);
 
   Future<List<TaskItem>> loadTasks(TaskKind kind) async {
     final key = _tasksKey(kind);
@@ -247,6 +282,15 @@ class UserStorage {
   String? loadBugReportQueueJson() => _p.getString(_kBugReportQueueJson);
   Future<void> saveBugReportQueueJson(String raw) =>
       _p.setString(_kBugReportQueueJson, raw);
+
+  bool loadCrashApologyPending() => _p.getBool(_kCrashApologyPending) ?? false;
+  Future<void> saveCrashApologyPending(bool v) =>
+      _p.setBool(_kCrashApologyPending, v);
+
+  int loadAutoCrashReportLastEnqueueMs() =>
+      _p.getInt(_kAutoCrashReportLastMs) ?? 0;
+  Future<void> saveAutoCrashReportLastEnqueueMs(int ms) =>
+      _p.setInt(_kAutoCrashReportLastMs, ms);
 
   Future<String?> loadPrivacyPinHash() => _readSensitive(_kPrivacyPinHash);
   Future<void> savePrivacyPinHash(String hash) =>

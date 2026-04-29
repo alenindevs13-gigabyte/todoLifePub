@@ -16,6 +16,19 @@ import 'services/analytics_service.dart';
 import 'services/log_service.dart';
 import 'services/bug_report_service.dart';
 import 'ui/screens/tasks/task_list_screen.dart';
+import 'l10n/app_strings.dart';
+
+class FirstStepDefinition {
+  const FirstStepDefinition({
+    required this.id,
+    required this.titleKey,
+    required this.route,
+  });
+
+  final String id;
+  final String titleKey;
+  final String route;
+}
 
 class AppState extends ChangeNotifier {
   AppState(
@@ -33,6 +46,8 @@ class AppState extends ChangeNotifier {
     _locale = _storage.loadLanguageCode() == 'en'
         ? const Locale('en', 'US')
         : const Locale('ru', 'RU');
+    _consentCrashReports = _storage.loadConsentCrashReportsEnabled();
+    _consentAnalytics = _storage.loadConsentAnalyticsEnabled();
   }
 
   final UserStorage _storage;
@@ -52,6 +67,9 @@ class AppState extends ChangeNotifier {
   List<ArchivedTaskItem> _archivedTasks = const [];
   List<CalendarEvent> _calendarEvents = const [];
   List<HabitItem> _habits = const [];
+  Set<String> _completedFirstStepIds = const {};
+  bool _firstStepsOfferHandled = false;
+  bool _firstStepsCompletionNotified = false;
   SalarySplitDraft _salarySplitDraft = const SalarySplitDraft(
     salary: 0,
     percents: {},
@@ -81,6 +99,7 @@ class AppState extends ChangeNotifier {
   int _taskArchiveCleanupDays = 10;
   String _analyticsDay = '';
   Map<String, int> _analyticsCounters = const {};
+  bool _pendingCrashApologySnack = false;
 
   ThemeMode get themeMode => _themeMode;
   bool get ready => _ready;
@@ -105,6 +124,7 @@ class AppState extends ChangeNotifier {
     await _notifications?.showTestNotification(
       isEn: _locale.languageCode == 'en',
     );
+    await markFirstStepComplete(firstStepNotifications);
   }
 
   List<TaskItem> tasks(TaskKind kind) {
@@ -118,6 +138,13 @@ class AppState extends ChangeNotifier {
 
   void setNotificationsService(NotificationsService? notifications) {
     _notifications = notifications;
+  }
+
+  bool get crashApologySnackPending => _pendingCrashApologySnack;
+
+  void clearCrashApologySnackPending() {
+    if (!_pendingCrashApologySnack) return;
+    _pendingCrashApologySnack = false;
   }
 
   Future<void> ensureDailyTasksFresh() async {
@@ -195,6 +222,60 @@ class AppState extends ChangeNotifier {
       .where((h) => h.hiddenOnHome && h.daysCount(DateTime.now()) > 0)
       .toList(growable: false);
 
+  static const firstStepDailyTask = 'daily_task';
+  static const firstStepCalendarEvent = 'calendar_event';
+  static const firstStepHabit = 'habit';
+  static const firstStepFinance = 'finance';
+  static const firstStepNotifications = 'notifications';
+  static const firstStepPrivacy = 'privacy';
+
+  static const firstStepDefinitions = <FirstStepDefinition>[
+    FirstStepDefinition(
+      id: firstStepDailyTask,
+      titleKey: 'Создайте первую ежедневную задачу',
+      route: '/tasks?kind=daily',
+    ),
+    FirstStepDefinition(
+      id: firstStepCalendarEvent,
+      titleKey: 'Добавьте событие в календарь',
+      route: '/calendar',
+    ),
+    FirstStepDefinition(
+      id: firstStepHabit,
+      titleKey: 'Создайте привычку в календаре',
+      route: '/calendar',
+    ),
+    FirstStepDefinition(
+      id: firstStepFinance,
+      titleKey: 'Настройте раздел финансов',
+      route: '/finance',
+    ),
+    FirstStepDefinition(
+      id: firstStepNotifications,
+      titleKey: 'Проверьте уведомления',
+      route: '/settings/notifications',
+    ),
+    FirstStepDefinition(
+      id: firstStepPrivacy,
+      titleKey: 'Включите PIN или биометрию',
+      route: '/settings/privacy',
+    ),
+  ];
+
+  Set<String> get completedFirstStepIds =>
+      Set.unmodifiable(_completedFirstStepIds);
+
+  List<FirstStepDefinition> get pendingFirstSteps => firstStepDefinitions
+      .where((step) => !_completedFirstStepIds.contains(step.id))
+      .toList(growable: false);
+
+  bool get firstStepsCompleted => pendingFirstSteps.isEmpty;
+
+  bool get shouldOfferFirstSteps =>
+      !_showPrivacyOnboarding &&
+      !_firstStepsOfferHandled &&
+      !firstStepsCompleted;
+
   Future<void> init() async {
     await _logs.ensureLoaded();
     _themeMode = _storage.loadTheme();
@@ -203,6 +284,9 @@ class AppState extends ChangeNotifier {
         : const Locale('ru', 'RU');
     _consentCrashReports = _storage.loadConsentCrashReportsEnabled();
     _consentAnalytics = _storage.loadConsentAnalyticsEnabled();
+    _firstStepsOfferHandled = _storage.loadFirstStepsOfferHandled();
+    _completedFirstStepIds = _storage.loadCompletedFirstSteps();
+    _firstStepsCompletionNotified = _storage.loadFirstStepsCompletionNotified();
     _analytics.setEnabled(_consentAnalytics);
     await _initAnalyticsCountersAndMaybeSendDaily();
     _lockSettings = _appLock.loadSettings();
@@ -219,9 +303,8 @@ class AppState extends ChangeNotifier {
     _habits = await _storage.loadHabits();
     await ensureDailyTasksFresh();
     await _maybeShowDailySummaryOnFirstOpen();
-    // Best-effort retry for bug reports saved while offline.
-    // ignore: discarded_futures
-    flushBugReportsQueue();
+    // Flush queued bug reports while online (await so follow-up apology matches order).
+    await flushBugReportsQueue();
     _salarySplitDraft = await _storage.loadSalarySplitDraft();
     _savedSalarySplits = await _storage.loadSavedSalarySplits();
     _depositCalculatorDraft = await _storage.loadDepositCalculatorDraft();
@@ -232,6 +315,7 @@ class AppState extends ChangeNotifier {
         !_storage.loadPrivacyOnboardingShown();
     _showFinancePrivacyIntro = !_storage.loadFinancePrivacyIntroShown();
     _ready = true;
+    await _maybeDeliverCrashApologyAfterColdStart();
     // Best-effort anonymous app-open signal.
     // ignore: discarded_futures
     logAnalyticsEvent('app_open');
@@ -335,6 +419,56 @@ class AppState extends ChangeNotifier {
         ? ''
         : ' [$context]';
     _logs.error('$error$ctx', stack: stack.toString());
+    if (!_storage.loadConsentCrashReportsEnabled()) return;
+    // ignore: discarded_futures
+    _enqueueAutoCrashReport(error, stack, context);
+  }
+
+  static const _autoCrashThrottleMs = 120000;
+
+  Future<void> _enqueueAutoCrashReport(
+    Object error,
+    StackTrace stack,
+    String? context,
+  ) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final last = _storage.loadAutoCrashReportLastEnqueueMs();
+    if (last > 0 && now - last < _autoCrashThrottleMs) return;
+    await _storage.saveAutoCrashReportLastEnqueueMs(now);
+    final ctxLine = (context == null || context.trim().isEmpty)
+        ? 'none'
+        : context.trim();
+    final userBlock =
+        'AUTO_CRASH_REPORT_v1\n'
+        'context: $ctxLine\n'
+        '$error\n\n'
+        'Stack trace:\n'
+        '$stack';
+    final text = buildBugReport(userMessage: userBlock);
+    await _bugReports.enqueue(text);
+    await _storage.saveCrashApologyPending(true);
+  }
+
+  Future<void> _maybeDeliverCrashApologyAfterColdStart() async {
+    if (!_storage.loadCrashApologyPending()) return;
+    await _storage.saveCrashApologyPending(false);
+    if (!_consentCrashReports) return;
+    final isEn = _locale.languageCode == 'en';
+    final t = AppStrings(isEn);
+    try {
+      if (_notifications != null) {
+        await _notifications!.showCrashRecoveryApology(
+          title: t('Произошла ошибка'),
+          body: t(
+            'Мы получили технический отчёт о недавнем сбое. Если не было сети, отчёт будет отправлен при следующем подключении. Приносим извинения за неудобства — мы учтём сбой и продолжим улучшать todoLife.',
+          ),
+        );
+      } else {
+        _pendingCrashApologySnack = true;
+      }
+    } catch (_) {
+      _pendingCrashApologySnack = true;
+    }
   }
 
   void recordInfo(String message) {
@@ -397,7 +531,48 @@ class AppState extends ChangeNotifier {
   Future<void> dismissFinancePrivacyIntro() async {
     _showFinancePrivacyIntro = false;
     await _storage.saveFinancePrivacyIntroShown(true);
+    await markFirstStepComplete(firstStepFinance);
     notifyListeners();
+  }
+
+  Future<void> acceptFirstStepsOffer() async {
+    _firstStepsOfferHandled = true;
+    await _storage.saveFirstStepsOfferHandled(true);
+    notifyListeners();
+  }
+
+  Future<void> dismissFirstStepsOffer() async {
+    _firstStepsOfferHandled = true;
+    await _storage.saveFirstStepsOfferHandled(true);
+    notifyListeners();
+  }
+
+  Future<void> resetFirstStepsTraining() async {
+    _firstStepsOfferHandled = false;
+    _completedFirstStepIds = <String>{};
+    _firstStepsCompletionNotified = false;
+    await _storage.saveFirstStepsOfferHandled(false);
+    await _storage.saveCompletedFirstSteps(_completedFirstStepIds);
+    await _storage.saveFirstStepsCompletionNotified(false);
+    notifyListeners();
+  }
+
+  Future<void> markFirstStepComplete(String id) async {
+    if (!firstStepDefinitions.any((step) => step.id == id)) return;
+    if (_completedFirstStepIds.contains(id)) return;
+    _completedFirstStepIds = {..._completedFirstStepIds, id};
+    await _storage.saveCompletedFirstSteps(_completedFirstStepIds);
+    await _maybeNotifyFirstStepsCompleted();
+    notifyListeners();
+  }
+
+  Future<void> _maybeNotifyFirstStepsCompleted() async {
+    if (_firstStepsCompletionNotified || !firstStepsCompleted) return;
+    _firstStepsCompletionNotified = true;
+    await _storage.saveFirstStepsCompletionNotified(true);
+    await _notifications?.showFirstStepsCompleted(
+      isEn: _locale.languageCode == 'en',
+    );
   }
 
   Future<void> setLanguageCode(String code) async {
@@ -440,11 +615,18 @@ class AppState extends ChangeNotifier {
       _locked = await appLockHasPin();
       _lastBackgroundAt = null;
     }
+    if (s.enabled || s.biometricEnabled) {
+      await markFirstStepComplete(firstStepPrivacy);
+    }
     notifyListeners();
   }
 
   Future<bool> appLockHasPin() => _appLock.hasPin();
-  Future<void> setAppPin(String pin) => _appLock.setPin(pin);
+  Future<void> setAppPin(String pin) async {
+    await _appLock.setPin(pin);
+    await markFirstStepComplete(firstStepPrivacy);
+  }
+
   Future<void> clearAppPin() => _appLock.clearPin();
   Future<bool> verifyAppPin(String pin) => _appLock.verifyPin(pin);
   Future<bool> authenticateWithDevice({bool biometricOnly = false}) async {
@@ -672,6 +854,7 @@ class AppState extends ChangeNotifier {
     if (kind == TaskKind.daily) {
       final now = DateTime.now();
       await _storage.saveDailyTasksDate(DateTime(now.year, now.month, now.day));
+      await markFirstStepComplete(firstStepDailyTask);
       await _syncDailyTaskTemplate(
         oldText: existingIndex >= 0 ? list[existingIndex].text : null,
         newText: normalized,
@@ -960,6 +1143,9 @@ class AppState extends ChangeNotifier {
     await _storage.saveCalendarEvents(_calendarEvents);
     // Android notification: only if startTime exists.
     await _notifications?.scheduleOrUpdateForCalendarEvent(event);
+    if (event.sourceType != 'task') {
+      await markFirstStepComplete(firstStepCalendarEvent);
+    }
     notifyListeners();
   }
 
@@ -989,6 +1175,7 @@ class AppState extends ChangeNotifier {
         habit,
         isEn: _locale.languageCode == 'en',
       );
+      await markFirstStepComplete(firstStepHabit);
     }
     notifyListeners();
   }
