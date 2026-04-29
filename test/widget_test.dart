@@ -240,6 +240,33 @@ void main() {
     expect(find.text('Архив'), findsOneWidget);
   });
 
+  testWidgets('Tasks: repeating daily task can be skipped today', (
+    WidgetTester tester,
+  ) async {
+    final appState = await pumpApp(tester);
+
+    await appState.upsertTask(
+      TaskKind.daily,
+      text: 'Зарядка',
+      repeatDaily: true,
+    );
+    await tester.tap(find.text('Задачи'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Повторяется каждый день'), findsOneWidget);
+    await tester.tap(find.byTooltip('Пропустить сегодня'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Пропустить'));
+    await tester.pumpAndSettle();
+
+    expect(appState.tasks(TaskKind.daily), isEmpty);
+    expect(appState.archivedTasks.single.text, 'Зарядка');
+    expect(appState.archivedTasks.single.reason, 'daily_skipped');
+    await tester.tap(find.text('Архив'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('пропущена'), findsOneWidget);
+  });
+
   testWidgets('Tasks: overdue long task moves to archive on page open', (
     WidgetTester tester,
   ) async {

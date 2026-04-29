@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '../../../l10n/app_strings.dart';
 import '../../../models/salary_split.dart';
 import '../../formatters/thousands_separator_input_formatter.dart';
 import '../../scope/app_state_scope.dart';
@@ -27,11 +28,7 @@ class _SalarySplitScreenState extends State<SalarySplitScreen> {
     'Кошелек',
   ];
 
-  static const _optional = <String>[
-    'Покупки',
-    'Еда',
-    'КВ',
-  ];
+  static const _optional = <String>['Покупки', 'Еда', 'КВ'];
 
   @override
   void initState() {
@@ -69,7 +66,19 @@ class _SalarySplitScreenState extends State<SalarySplitScreen> {
 
   String _fmt(double v) => _money.format(v);
 
-  List<int> get _percentOptions => const [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50];
+  List<int> get _percentOptions => const [
+    0,
+    5,
+    10,
+    15,
+    20,
+    25,
+    30,
+    35,
+    40,
+    45,
+    50,
+  ];
 
   int _totalPercent(Map<String, int> percents) =>
       percents.values.fold<int>(0, (a, b) => a + b);
@@ -109,17 +118,17 @@ class _SalarySplitScreenState extends State<SalarySplitScreen> {
     final appState = AppStateScope.of(context);
     final salaryCtrl = _salary;
     if (salaryCtrl == null) {
-      return const SafeArea(
-        child: Center(child: CircularProgressIndicator()),
-      );
+      return const SafeArea(child: Center(child: CircularProgressIndicator()));
     }
     final draft = appState.salarySplitDraft;
     final salary = _parse(salaryCtrl.text);
     final percents = draft.percents;
     final totalPercent = _totalPercent(percents);
     final allocatedByPercents = _amount(draft.salary, totalPercent);
-    final customTotal =
-        draft.customAmounts.values.fold<double>(0, (a, b) => a + b);
+    final customTotal = draft.customAmounts.values.fold<double>(
+      0,
+      (a, b) => a + b,
+    );
 
     // Totals should reflect what's on screen immediately, even while async
     // persistence is in-flight. So we sum the current textfield values.
@@ -151,14 +160,12 @@ class _SalarySplitScreenState extends State<SalarySplitScreen> {
             controller: salaryCtrl,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [
-              FilteringTextInputFormatter.allow(
-                RegExp(r'[0-9\s\u00A0\.,]'),
-              ),
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9\s\u00A0\.,]')),
               ThousandsSeparatorInputFormatter(),
             ],
-            decoration: const InputDecoration(
-              labelText: 'Средства',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: context.tr('Средства'),
+              border: const OutlineInputBorder(),
             ),
             onChanged: (s) async {
               final v = _parse(s);
@@ -170,7 +177,7 @@ class _SalarySplitScreenState extends State<SalarySplitScreen> {
           const SizedBox(height: 8),
           if (draft.salary <= 0) ...[
             Text(
-              'Введите сумму, чтобы начать распределение.',
+              context.tr('Введите сумму, чтобы начать распределение.'),
               style: Theme.of(context).textTheme.bodySmall,
               textAlign: TextAlign.center,
             ),
@@ -182,16 +189,20 @@ class _SalarySplitScreenState extends State<SalarySplitScreen> {
                   final ok = await showDialog<bool>(
                     context: context,
                     builder: (context) => AlertDialog(
-                      title: const Text('Сбросить значения?'),
-                      content: const Text('Проценты, суммы и категории будут очищены.'),
+                      title: Text(context.tr('Сбросить значения?')),
+                      content: Text(
+                        context.tr(
+                          'Проценты, суммы и категории будут очищены.',
+                        ),
+                      ),
                       actions: [
                         TextButton(
                           onPressed: () => Navigator.of(context).pop(false),
-                          child: const Text('Отмена'),
+                          child: Text(context.tr('Отмена')),
                         ),
                         FilledButton(
                           onPressed: () => Navigator.of(context).pop(true),
-                          child: const Text('Сбросить'),
+                          child: Text(context.tr('Сбросить')),
                         ),
                       ],
                     ),
@@ -205,7 +216,7 @@ class _SalarySplitScreenState extends State<SalarySplitScreen> {
                   setState(() {});
                 },
                 icon: const Icon(Icons.restart_alt),
-                label: const Text('Сбросить значения'),
+                label: Text(context.tr('Сбросить значения')),
               ),
             ),
             const SizedBox(height: 8),
@@ -217,9 +228,11 @@ class _SalarySplitScreenState extends State<SalarySplitScreen> {
                   child: Padding(
                     padding: const EdgeInsets.all(12),
                     child: Text(
-                      'Есть остаток: ${_fmt(diff)}',
+                      '${context.tr('Есть остаток:')} ${_fmt(diff)}',
                       style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSecondaryContainer,
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.onSecondaryContainer,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -232,7 +245,8 @@ class _SalarySplitScreenState extends State<SalarySplitScreen> {
               salary: draft.salary,
               percents: percents,
               percentOptions: _percentOptions,
-              controllerFor: (cat) => _amountCtrl(cat, draft.manualAmounts[cat] ?? 0),
+              controllerFor: (cat) =>
+                  _amountCtrl(cat, draft.manualAmounts[cat] ?? 0),
               formatMoney: _fmt,
               onChangedAmount: (cat, v) async {
                 // Manual edit overrides percent helper for this category.
@@ -276,7 +290,7 @@ class _SalarySplitScreenState extends State<SalarySplitScreen> {
                   await appState.addCustomSalaryCategory(res.name, res.amount);
                 },
                 icon: const Icon(Icons.add),
-                label: const Text('Добавить категорию'),
+                label: Text(context.tr('Добавить категорию')),
               ),
             ),
             for (final e in draft.customAmounts.entries)
@@ -285,7 +299,9 @@ class _SalarySplitScreenState extends State<SalarySplitScreen> {
                   title: Text(e.key),
                   subtitle: Text(
                     exceedings.containsKey(e.key)
-                        ? '${_fmt(e.value)}  (превышение: ${_fmt(exceedings[e.key]!)})'
+                        ? context.strings.isEn
+                              ? '${_fmt(e.value)}  (over: ${_fmt(exceedings[e.key]!)})'
+                              : '${_fmt(e.value)}  (превышение: ${_fmt(exceedings[e.key]!)})'
                         : _fmt(e.value),
                     style: TextStyle(
                       color: exceedings.containsKey(e.key)
@@ -313,10 +329,12 @@ class _SalarySplitScreenState extends State<SalarySplitScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Превышение остатка',
+                          context.tr('Превышение остатка'),
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
-                            color: Theme.of(context).colorScheme.onErrorContainer,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onErrorContainer,
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -324,8 +342,9 @@ class _SalarySplitScreenState extends State<SalarySplitScreen> {
                           Text(
                             '${e.key}: +${_fmt(e.value)}',
                             style: TextStyle(
-                              color:
-                                  Theme.of(context).colorScheme.onErrorContainer,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onErrorContainer,
                             ),
                           ),
                       ],
@@ -341,16 +360,20 @@ class _SalarySplitScreenState extends State<SalarySplitScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Распределено: ${_percentFmt.format(allocatedPercent)}%  (${_fmt(allocatedTotal)})',
+                      '${context.tr('Распределено:')} ${_percentFmt.format(allocatedPercent)}%  (${_fmt(allocatedTotal)})',
                     ),
                     const SizedBox(height: 6),
                     if (totalPercent > 0)
-                      Text('Подстановка по %: $totalPercent%  (${_fmt(allocatedByPercents)})'),
+                      Text(
+                        '${context.tr('Подстановка по %:')} $totalPercent%  (${_fmt(allocatedByPercents)})',
+                      ),
                     const SizedBox(height: 6),
-                    Text('Суммами: ${_fmt(allocated)}'),
+                    Text('${context.tr('Суммами:')} ${_fmt(allocated)}'),
                     const SizedBox(height: 8),
                     Text(
-                      diff >= 0 ? 'Остаток: ${_fmt(diff)}' : 'Дефицит: ${_fmt(diff.abs())}',
+                      diff >= 0
+                          ? '${context.tr('Остаток:')} ${_fmt(diff)}'
+                          : '${context.tr('Дефицит:')} ${_fmt(diff.abs())}',
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
                         color: diff >= 0
@@ -365,13 +388,13 @@ class _SalarySplitScreenState extends State<SalarySplitScreen> {
             const SizedBox(height: 12),
             FilledButton(
               onPressed: () => appState.saveCurrentSalarySplit(),
-              child: const Text('Сохранить'),
+              child: Text(context.tr('Сохранить')),
             ),
           ],
           const SizedBox(height: 16),
           if (appState.savedSalarySplits.isNotEmpty) ...[
             Text(
-              'Сохраненные бюджеты',
+              context.tr('Сохраненные бюджеты'),
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
@@ -387,16 +410,18 @@ class _SalarySplitScreenState extends State<SalarySplitScreen> {
                   final ok = await showDialog<bool>(
                     context: context,
                     builder: (context) => AlertDialog(
-                      title: const Text('Удалить бюджет?'),
-                      content: const Text('Это действие нельзя отменить.'),
+                      title: Text(context.tr('Удалить бюджет?')),
+                      content: Text(
+                        context.tr('Это действие нельзя отменить.'),
+                      ),
                       actions: [
                         TextButton(
                           onPressed: () => Navigator.of(context).pop(false),
-                          child: const Text('Отмена'),
+                          child: Text(context.tr('Отмена')),
                         ),
                         FilledButton(
                           onPressed: () => Navigator.of(context).pop(true),
-                          child: const Text('Удалить'),
+                          child: Text(context.tr('Удалить')),
                         ),
                       ],
                     ),
@@ -436,23 +461,13 @@ class _SavedBudgetTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final manualTotal = manualAmounts.values.fold<double>(0, (a, b) => a + b);
-    final customTotal =
-        customAmounts.values.fold<double>(0, (a, b) => a + b);
+    final customTotal = customAmounts.values.fold<double>(0, (a, b) => a + b);
     final allocated = manualTotal + customTotal;
     final allocatedPercent = salary <= 0 ? 0.0 : (allocated / salary) * 100.0;
     final diff = salary - allocated;
 
-    const requiredCats = <String>[
-      'Кредиты',
-      'Инвестиции',
-      'Долги',
-      'Кошелек',
-    ];
-    const optionalCats = <String>[
-      'Покупки',
-      'Еда',
-      'КВ',
-    ];
+    const requiredCats = <String>['Кредиты', 'Инвестиции', 'Долги', 'Кошелек'];
+    const optionalCats = <String>['Покупки', 'Еда', 'КВ'];
     final builtIns = [...requiredCats, ...optionalCats];
 
     final percentFmt = NumberFormat('##0.#', 'ru_RU');
@@ -468,12 +483,12 @@ class _SavedBudgetTile extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    'ЗП: ${formatMoney(salary)}',
+                    '${context.tr('ЗП:')} ${formatMoney(salary)}',
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Удалить',
+                  tooltip: context.tr('Удалить'),
                   onPressed: onDelete,
                   icon: const Icon(Icons.delete_outline),
                 ),
@@ -481,11 +496,14 @@ class _SavedBudgetTile extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              'Распределено: ${percentFmt.format(allocatedPercent)}%  (${formatMoney(allocated)})',
+              '${context.tr('Распределено:')} ${percentFmt.format(allocatedPercent)}%  (${formatMoney(allocated)})',
             ),
             if (customAmounts.isNotEmpty)
-              Text('Пользовательские: ${formatMoney(customTotal)}'),
-            if (diff > 0) Text('Остаток: ${formatMoney(diff)}'),
+              Text(
+                '${context.tr('Пользовательские:')} ${formatMoney(customTotal)}',
+              ),
+            if (diff > 0)
+              Text('${context.tr('Остаток:')} ${formatMoney(diff)}'),
             const SizedBox(height: 8),
             for (final cat in builtIns)
               if ((manualAmounts[cat] ?? 0) > 0 ||
@@ -497,12 +515,12 @@ class _SavedBudgetTile extends StatelessWidget {
                     if (manual > 0) {
                       final p = salary <= 0 ? 0.0 : (manual / salary) * 100.0;
                       return Text(
-                        '$cat: ${percentFmt.format(p)}%  (${formatMoney(manual)})',
+                        '${context.tr(cat)}: ${percentFmt.format(p)}%  (${formatMoney(manual)})',
                       );
                     }
                     final percent = percents[cat] ?? 0;
                     return Text(
-                      '$cat: $percent%  (${formatMoney(_amount(salary, percent))})',
+                      '${context.tr(cat)}: $percent%  (${formatMoney(_amount(salary, percent))})',
                     );
                   }(),
                 ),
@@ -543,16 +561,16 @@ class _CategoryAmountRow extends StatelessWidget {
             const SizedBox(height: 8),
             TextField(
               controller: controller,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               inputFormatters: [
-                FilteringTextInputFormatter.allow(
-                  RegExp(r'[0-9\s\u00A0\.,]'),
-                ),
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9\s\u00A0\.,]')),
                 ThousandsSeparatorInputFormatter(),
               ],
-              decoration: const InputDecoration(
-                labelText: 'Сумма',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: context.tr('Сумма'),
+                border: const OutlineInputBorder(),
               ),
               onChanged: (s) => onChanged(parse(s)),
             ),
@@ -599,11 +617,14 @@ class _AmountsEditorCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Суммы по категориям', style: Theme.of(context).textTheme.titleSmall),
+            Text(
+              context.tr('Суммы по категориям'),
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
             const SizedBox(height: 10),
             for (final cat in all) ...[
               _AmountRowWithPercents(
-                title: cat,
+                title: context.tr(cat),
                 salary: salary,
                 currentPercent: percents[cat] ?? 0,
                 percentOptions: percentOptions,
@@ -679,7 +700,9 @@ class _AmountRowWithPercents extends StatelessWidget {
               width: 150,
               child: TextField(
                 controller: controller,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 inputFormatters: [
                   FilteringTextInputFormatter.allow(
                     RegExp(r'[0-9\s\u00A0\.,]'),
@@ -691,7 +714,7 @@ class _AmountRowWithPercents extends StatelessWidget {
                   border: const OutlineInputBorder(),
                   isDense: true,
                   suffixIcon: IconButton(
-                    tooltip: 'Очистить',
+                    tooltip: context.tr('Очистить'),
                     onPressed: onClear,
                     icon: const Icon(Icons.clear),
                   ),
@@ -719,12 +742,12 @@ class _AmountRowWithPercents extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          'Подстановка: ${currentPercent == 0 ? '—' : '$currentPercent% (${fmt.format(salary * currentPercent / 100.0)})'}',
+          '${context.tr('Подстановка:')} ${currentPercent == 0 ? '—' : '$currentPercent% (${fmt.format(salary * currentPercent / 100.0)})'}',
           style: Theme.of(context).textTheme.bodySmall,
         ),
         if (manualAmount > 0)
           Text(
-            'Введено: ${formatMoney(manualAmount)}',
+            '${context.tr('Введено:')} ${formatMoney(manualAmount)}',
             style: Theme.of(context).textTheme.bodySmall,
           ),
       ],
@@ -773,32 +796,32 @@ class _AddCategoryDialogState extends State<_AddCategoryDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Новая категория'),
+      title: Text(context.tr('Новая категория')),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Align(
             alignment: Alignment.centerLeft,
             child: Text(
-              'Остаток сейчас: ${widget.formatMoney(widget.remaining)}',
+              '${context.tr('Остаток сейчас:')} ${widget.formatMoney(widget.remaining)}',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
           const SizedBox(height: 8),
           TextField(
             controller: _name,
-            decoration: const InputDecoration(
-              labelText: 'Название',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: context.tr('Название'),
+              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _amount,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(
-              labelText: 'Сумма',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: context.tr('Сумма'),
+              border: const OutlineInputBorder(),
             ),
           ),
         ],
@@ -806,7 +829,7 @@ class _AddCategoryDialogState extends State<_AddCategoryDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Отмена'),
+          child: Text(context.tr('Отмена')),
         ),
         FilledButton(
           onPressed: () {
@@ -815,10 +838,9 @@ class _AddCategoryDialogState extends State<_AddCategoryDialog> {
             if (name.isEmpty || amount <= 0) return;
             Navigator.of(context).pop(_CustomCategoryDraft(name, amount));
           },
-          child: const Text('Добавить'),
+          child: Text(context.tr('Добавить')),
         ),
       ],
     );
   }
 }
-

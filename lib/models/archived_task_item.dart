@@ -1,6 +1,25 @@
 import '../ui/screens/tasks/task_list_screen.dart';
 import 'task_item.dart';
 
+enum ArchivedTaskStatus { completed, missed, skipped, archived, overdue }
+
+extension ArchivedTaskStatusX on ArchivedTaskStatus {
+  String get labelRu {
+    switch (this) {
+      case ArchivedTaskStatus.completed:
+        return 'выполнена';
+      case ArchivedTaskStatus.missed:
+        return 'не выполнена';
+      case ArchivedTaskStatus.skipped:
+        return 'пропущена';
+      case ArchivedTaskStatus.archived:
+        return 'перенесена вручную';
+      case ArchivedTaskStatus.overdue:
+        return 'просрочен дедлайн';
+    }
+  }
+}
+
 class ArchivedTaskItem {
   const ArchivedTaskItem({
     required this.id,
@@ -20,6 +39,20 @@ class ArchivedTaskItem {
   final int createdAtMs;
   final int archivedAtMs;
   final String reason;
+  ArchivedTaskStatus get status {
+    switch (reason) {
+      case 'daily_completed':
+        return ArchivedTaskStatus.completed;
+      case 'daily_skipped':
+        return ArchivedTaskStatus.skipped;
+      case 'daily_missed':
+        return ArchivedTaskStatus.missed;
+      case 'long_overdue':
+        return ArchivedTaskStatus.overdue;
+      default:
+        return ArchivedTaskStatus.archived;
+    }
+  }
 
   /// YYYY-MM-DD (optional). Preserved for archived long-term tasks.
   final String? deadlineDateKey;

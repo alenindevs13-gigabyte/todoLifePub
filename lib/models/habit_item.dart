@@ -4,6 +4,7 @@ class HabitItem {
     required this.title,
     required this.startDateKey,
     required this.createdAtMs,
+    this.hiddenOnHome = false,
   });
 
   final String id;
@@ -12,12 +13,29 @@ class HabitItem {
   /// YYYY-MM-DD, local date.
   final String startDateKey;
   final int createdAtMs;
+  final bool hiddenOnHome;
+
+  HabitItem copyWith({
+    String? title,
+    String? startDateKey,
+    int? createdAtMs,
+    bool? hiddenOnHome,
+  }) {
+    return HabitItem(
+      id: id,
+      title: title ?? this.title,
+      startDateKey: startDateKey ?? this.startDateKey,
+      createdAtMs: createdAtMs ?? this.createdAtMs,
+      hiddenOnHome: hiddenOnHome ?? this.hiddenOnHome,
+    );
+  }
 
   Map<String, Object?> toJson() => {
     'id': id,
     'title': title,
     'startDateKey': startDateKey,
     'createdAtMs': createdAtMs,
+    'hiddenOnHome': hiddenOnHome,
   };
 
   static HabitItem fromJson(Map<String, Object?> j) {
@@ -26,6 +44,7 @@ class HabitItem {
       title: (j['title'] as String?) ?? '',
       startDateKey: (j['startDateKey'] as String?) ?? '',
       createdAtMs: (j['createdAtMs'] as int?) ?? 0,
+      hiddenOnHome: (j['hiddenOnHome'] as bool?) ?? false,
     );
   }
 

@@ -2,12 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../app_state.dart';
+import '../../../l10n/app_strings.dart';
 import '../../../models/calendar_event.dart';
 import '../../../models/habit_item.dart';
 import '../../scope/app_state_scope.dart';
 import '../../widgets/realistic_time_picker_dialog.dart';
 
 enum _CalendarMode { events, habits }
+
+String _capitalize(String value) {
+  if (value.isEmpty) return value;
+  return '${value[0].toUpperCase()}${value.substring(1)}';
+}
 
 class CalendarScreen extends StatefulWidget {
   const CalendarScreen({super.key});
@@ -30,7 +36,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
   @override
   Widget build(BuildContext context) {
     final appState = AppStateScope.of(context);
-    final monthLabel = DateFormat('LLLL yyyy', 'ru_RU').format(_month);
+    final locale = context.strings.isEn ? 'en_US' : 'ru_RU';
+    final monthLabel = DateFormat('LLLL yyyy', locale).format(_month);
 
     final first = DateTime(_month.year, _month.month, 1);
     final daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
@@ -44,16 +51,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: SegmentedButton<_CalendarMode>(
-              segments: const [
+              segments: [
                 ButtonSegment(
                   value: _CalendarMode.events,
-                  label: Text('События'),
-                  icon: Icon(Icons.event_note),
+                  label: Text(context.tr('События')),
+                  icon: const Icon(Icons.event_note),
                 ),
                 ButtonSegment(
                   value: _CalendarMode.habits,
-                  label: Text('Привычки'),
-                  icon: Icon(Icons.track_changes),
+                  label: Text(context.tr('Привычки')),
+                  icon: const Icon(Icons.track_changes),
                 ),
               ],
               selected: {_mode},
@@ -97,14 +104,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
-                children: const [
-                  _Weekday('Пн'),
-                  _Weekday('Вт'),
-                  _Weekday('Ср'),
-                  _Weekday('Чт'),
-                  _Weekday('Пт'),
-                  _Weekday('Сб'),
-                  _Weekday('Вс'),
+                children: [
+                  for (final d in const [1, 2, 3, 4, 5, 6, 7])
+                    _Weekday(
+                      _capitalize(
+                        DateFormat.E(locale).format(DateTime(2024, 1, d)),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -216,7 +222,7 @@ class _HabitsModeView extends StatelessWidget {
               );
             },
             icon: const Icon(Icons.add),
-            label: const Text('Создать привычку'),
+            label: Text(context.tr('Создать привычку')),
           ),
           const SizedBox(height: 12),
           if (habits.isNotEmpty) ...[
@@ -225,18 +231,20 @@ class _HabitsModeView extends StatelessWidget {
                 final ok = await showDialog<bool>(
                   context: context,
                   builder: (dialogContext) => AlertDialog(
-                    title: const Text('Сбросить все привычки?'),
-                    content: const Text(
-                      'Все привычки будут удалены. Это действие нельзя отменить.',
+                    title: Text(context.tr('Сбросить все привычки?')),
+                    content: Text(
+                      context.tr(
+                        'Все привычки будут удалены. Это действие нельзя отменить.',
+                      ),
                     ),
                     actions: [
                       TextButton(
                         onPressed: () => Navigator.of(dialogContext).pop(false),
-                        child: const Text('Отмена'),
+                        child: Text(context.tr('Отмена')),
                       ),
                       FilledButton(
                         onPressed: () => Navigator.of(dialogContext).pop(true),
-                        child: const Text('Сбросить'),
+                        child: Text(context.tr('Сбросить')),
                       ),
                     ],
                   ),
@@ -246,7 +254,7 @@ class _HabitsModeView extends StatelessWidget {
                 }
               },
               icon: const Icon(Icons.delete_sweep_outlined),
-              label: const Text('Сбросить все привычки'),
+              label: Text(context.tr('Сбросить все привычки')),
             ),
             const SizedBox(height: 12),
           ],
@@ -263,12 +271,14 @@ class _HabitsModeView extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      'Привычек пока нет',
+                      context.tr('Привычек пока нет'),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Добавьте ежедневную привычку, и счётчик будет расти автоматически с даты старта.',
+                      context.tr(
+                        'Добавьте ежедневную привычку, и счётчик будет расти автоматически с даты старта.',
+                      ),
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
@@ -283,7 +293,10 @@ class _HabitsModeView extends StatelessWidget {
                   leading: CircleAvatar(child: Text('${h.daysCount(now)}')),
                   title: Text(h.title),
                   subtitle: Text(
-                    'Старт: ${_formatDateKey(h.startDateKey)}\nДней подряд: ${h.daysCount(now)}',
+                    context.strings.habitStartAndDays(
+                      _formatDateKey(context, h.startDateKey),
+                      h.daysCount(now),
+                    ),
                   ),
                   isThreeLine: true,
                   trailing: PopupMenuButton<String>(
@@ -300,12 +313,15 @@ class _HabitsModeView extends StatelessWidget {
                         await _confirmDeleteHabit(context, appState, h);
                       }
                     },
-                    itemBuilder: (context) => const [
+                    itemBuilder: (context) => [
                       PopupMenuItem(
                         value: 'edit',
-                        child: Text('Редактировать'),
+                        child: Text(context.tr('Редактировать')),
                       ),
-                      PopupMenuItem(value: 'delete', child: Text('Удалить')),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Text(context.tr('Удалить')),
+                      ),
                     ],
                   ),
                   onTap: () {
@@ -323,10 +339,13 @@ class _HabitsModeView extends StatelessWidget {
     );
   }
 
-  static String _formatDateKey(String key) {
+  static String _formatDateKey(BuildContext context, String key) {
     final d = DateTime.tryParse(key);
     if (d == null) return key;
-    return DateFormat('d MMMM yyyy', 'ru_RU').format(d);
+    return DateFormat(
+      'd MMMM yyyy',
+      context.strings.isEn ? 'en_US' : 'ru_RU',
+    ).format(d);
   }
 
   static Future<void> _confirmDeleteHabit(
@@ -337,16 +356,16 @@ class _HabitsModeView extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Удалить привычку?'),
+        title: Text(context.tr('Удалить привычку?')),
         content: Text(habit.title),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Отмена'),
+            child: Text(context.tr('Отмена')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Удалить'),
+            child: Text(context.tr('Удалить')),
           ),
         ],
       ),
@@ -402,13 +421,18 @@ class _HabitEditScreenState extends State<HabitEditScreen> {
   @override
   Widget build(BuildContext context) {
     final appState = AppStateScope.of(context);
-    final dateLabel = DateFormat('d MMMM yyyy', 'ru_RU').format(_startDate);
+    final locale = context.strings.isEn ? 'en_US' : 'ru_RU';
+    final dateLabel = DateFormat('d MMMM yyyy', locale).format(_startDate);
     final existing = widget.habit;
     final isEdit = existing != null;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(isEdit ? 'Редактирование привычки' : 'Новая привычка'),
+        title: Text(
+          isEdit
+              ? context.tr('Редактирование привычки')
+              : context.tr('Новая привычка'),
+        ),
       ),
       body: SafeArea(
         child: ListView(
@@ -417,9 +441,9 @@ class _HabitEditScreenState extends State<HabitEditScreen> {
             TextField(
               controller: _title,
               textInputAction: TextInputAction.done,
-              decoration: const InputDecoration(
-                labelText: 'Название привычки',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: context.tr('Название привычки'),
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 12),
@@ -430,7 +454,7 @@ class _HabitEditScreenState extends State<HabitEditScreen> {
                   initialDate: _startDate,
                   firstDate: DateTime(2000),
                   lastDate: DateTime(2100),
-                  locale: const Locale('ru', 'RU'),
+                  locale: Locale(context.strings.isEn ? 'en' : 'ru'),
                 );
                 if (picked == null) return;
                 setState(() {
@@ -438,7 +462,11 @@ class _HabitEditScreenState extends State<HabitEditScreen> {
                 });
               },
               icon: const Icon(Icons.calendar_month),
-              label: Text('День начала: $dateLabel'),
+              label: Text(
+                context.strings.isEn
+                    ? 'Start day: $dateLabel'
+                    : 'День начала: $dateLabel',
+              ),
             ),
             const SizedBox(height: 16),
             FilledButton(
@@ -452,22 +480,21 @@ class _HabitEditScreenState extends State<HabitEditScreen> {
                     title: title,
                     startDateKey: _dateKey(_startDate),
                     createdAtMs: existing?.createdAtMs ?? nowMs,
+                    hiddenOnHome: existing?.hiddenOnHome ?? false,
                   ),
                 );
                 if (!context.mounted) return;
                 final messenger = ScaffoldMessenger.of(context);
                 Navigator.of(context).pop();
                 messenger.showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      isEdit
-                          ? 'Привычка обновлена'
-                          : 'Отличное начало: привычка создана. Маленький шаг каждый день.',
-                    ),
-                  ),
+                  SnackBar(content: Text(context.strings.habitSaved(isEdit))),
                 );
               },
-              child: Text(isEdit ? 'Сохранить изменения' : 'Сохранить'),
+              child: Text(
+                isEdit
+                    ? context.tr('Сохранить изменения')
+                    : context.tr('Сохранить'),
+              ),
             ),
           ],
         ),
@@ -492,7 +519,8 @@ class CalendarDayScreen extends StatelessWidget {
     final appState = AppStateScope.of(context);
     final key = _dateKey(date);
     final events = appState.eventsForDateKey(key);
-    final title = DateFormat('d MMMM, EEEE', 'ru_RU').format(date);
+    final locale = context.strings.isEn ? 'en_US' : 'ru_RU';
+    final title = DateFormat('d MMMM, EEEE', locale).format(date);
 
     return Scaffold(
       appBar: AppBar(title: Text(title)),
@@ -508,8 +536,10 @@ class CalendarDayScreen extends StatelessWidget {
       ),
       body: SafeArea(
         child: events.isEmpty
-            ? const Center(
-                child: Text('Событий нет. Нажмите + чтобы добавить.'),
+            ? Center(
+                child: Text(
+                  context.tr('Событий нет. Нажмите + чтобы добавить.'),
+                ),
               )
             : ListView.builder(
                 padding: const EdgeInsets.all(12),
@@ -638,25 +668,29 @@ class _CalendarEventEditScreenState extends State<CalendarEventEditScreen> {
     final appState = AppStateScope.of(context);
     final isEdit = widget.eventId != null;
     return Scaffold(
-      appBar: AppBar(title: Text(isEdit ? 'Редактирование' : 'Новое событие')),
+      appBar: AppBar(
+        title: Text(
+          isEdit ? context.tr('Редактирование') : context.tr('Новое событие'),
+        ),
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
             TextField(
               controller: _title,
-              decoration: const InputDecoration(
-                labelText: 'Название',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: context.tr('Название'),
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _note,
               maxLines: 4,
-              decoration: const InputDecoration(
-                labelText: 'Заметка',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: context.tr('Заметка'),
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 12),
@@ -670,7 +704,9 @@ class _CalendarEventEditScreenState extends State<CalendarEventEditScreen> {
                       setState(() => _start = picked);
                     },
                     child: Text(
-                      _start == null ? 'Начало' : _formatTime(_start)!,
+                      _start == null
+                          ? context.tr('Начало')
+                          : _formatTime(_start)!,
                     ),
                   ),
                 ),
@@ -682,7 +718,9 @@ class _CalendarEventEditScreenState extends State<CalendarEventEditScreen> {
                       if (picked == null) return;
                       setState(() => _end = picked);
                     },
-                    child: Text(_end == null ? 'Конец' : _formatTime(_end)!),
+                    child: Text(
+                      _end == null ? context.tr('Конец') : _formatTime(_end)!,
+                    ),
                   ),
                 ),
               ],
@@ -690,17 +728,32 @@ class _CalendarEventEditScreenState extends State<CalendarEventEditScreen> {
             const SizedBox(height: 12),
             DropdownButtonFormField<int?>(
               initialValue: _reminder,
-              items: const [
-                DropdownMenuItem(value: null, child: Text('Без напоминания')),
-                DropdownMenuItem(value: 5, child: Text('За 5 минут')),
-                DropdownMenuItem(value: 15, child: Text('За 15 минут')),
-                DropdownMenuItem(value: 30, child: Text('За 30 минут')),
-                DropdownMenuItem(value: 60, child: Text('За 60 минут')),
+              items: [
+                DropdownMenuItem(
+                  value: null,
+                  child: Text(context.tr('Без напоминания')),
+                ),
+                DropdownMenuItem(
+                  value: 5,
+                  child: Text(context.tr('За 5 минут')),
+                ),
+                DropdownMenuItem(
+                  value: 15,
+                  child: Text(context.tr('За 15 минут')),
+                ),
+                DropdownMenuItem(
+                  value: 30,
+                  child: Text(context.tr('За 30 минут')),
+                ),
+                DropdownMenuItem(
+                  value: 60,
+                  child: Text(context.tr('За 60 минут')),
+                ),
               ],
               onChanged: (v) => setState(() => _reminder = v),
-              decoration: const InputDecoration(
-                labelText: 'Напоминание',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: context.tr('Напоминание'),
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 12),
@@ -724,7 +777,7 @@ class _CalendarEventEditScreenState extends State<CalendarEventEditScreen> {
                 if (!context.mounted) return;
                 Navigator.of(context).pop();
               },
-              child: const Text('Сохранить'),
+              child: Text(context.tr('Сохранить')),
             ),
           ],
         ),

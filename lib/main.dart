@@ -94,9 +94,12 @@ class _MyAppState extends State<MyApp> {
       listenable: widget.appState,
       builder: (context, _) {
         if (!widget.appState.ready) {
-          return const MaterialApp(
+          return MaterialApp(
             debugShowCheckedModeBanner: false,
-            home: _HeartbeatLoadingScreen(),
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            themeMode: widget.appState.themeMode,
+            home: const _HeartbeatLoadingScreen(),
           );
         }
 
@@ -131,8 +134,8 @@ class _MyAppState extends State<MyApp> {
                   Positioned.fill(
                     child: AppStateScope(
                       notifier: widget.appState,
-                      child: const Material(
-                        color: Colors.black,
+                      child: Material(
+                        color: Theme.of(context).colorScheme.surface,
                         child: PrivacyOnboardingScreen(),
                       ),
                     ),
@@ -185,8 +188,12 @@ class _HeartbeatLoadingScreenState extends State<_HeartbeatLoadingScreen>
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final background = isDark ? Colors.black : theme.colorScheme.surface;
+    final ring = isDark ? Colors.white : theme.colorScheme.primary;
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: background,
       body: Center(
         child: AnimatedBuilder(
           animation: _controller,
@@ -200,6 +207,7 @@ class _HeartbeatLoadingScreenState extends State<_HeartbeatLoadingScreen>
                 painter: _HeartbeatRingPainter(
                   progress: _controller.value,
                   beat: beat,
+                  color: ring,
                 ),
               ),
             );
@@ -211,10 +219,15 @@ class _HeartbeatLoadingScreenState extends State<_HeartbeatLoadingScreen>
 }
 
 class _HeartbeatRingPainter extends CustomPainter {
-  const _HeartbeatRingPainter({required this.progress, required this.beat});
+  const _HeartbeatRingPainter({
+    required this.progress,
+    required this.beat,
+    required this.color,
+  });
 
   final double progress;
   final double beat;
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -224,13 +237,17 @@ class _HeartbeatRingPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 4
-      ..color = Colors.white.withValues(alpha: 0.14 + beat * 0.18);
+      ..color = color.withValues(alpha: 0.16 + beat * 0.20);
     final pulse = Paint()
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 5 + beat * 2
-      ..shader = const SweepGradient(
-        colors: [Colors.white24, Colors.white, Colors.white24],
+      ..shader = SweepGradient(
+        colors: [
+          color.withValues(alpha: 0.20),
+          color.withValues(alpha: 0.95),
+          color.withValues(alpha: 0.20),
+        ],
       ).createShader(Rect.fromCircle(center: center, radius: radius));
 
     canvas.drawCircle(center, radius, base);
@@ -250,7 +267,9 @@ class _HeartbeatRingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _HeartbeatRingPainter oldDelegate) {
-    return oldDelegate.progress != progress || oldDelegate.beat != beat;
+    return oldDelegate.progress != progress ||
+        oldDelegate.beat != beat ||
+        oldDelegate.color != color;
   }
 }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../l10n/app_strings.dart';
 import '../../../models/archived_task_item.dart';
 import '../../scope/app_state_scope.dart';
 import '../../../models/task_item.dart';
@@ -15,6 +16,15 @@ extension TaskKindX on TaskKind {
         return 'Задачи на день';
       case TaskKind.long:
         return 'Долгосрочные задачи';
+    }
+  }
+
+  String localizedLabel(BuildContext context) {
+    switch (this) {
+      case TaskKind.daily:
+        return context.strings.taskKindDaily();
+      case TaskKind.long:
+        return context.strings.taskKindLong();
     }
   }
 
@@ -99,11 +109,7 @@ class _TasksScreenState extends State<TasksScreen> {
         if (!mounted || archived.isEmpty) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              archived.length == 1
-                  ? 'Просроченная долгосрочная задача перенесена в архив'
-                  : 'Просроченные долгосрочные задачи перенесены в архив: ${archived.length}',
-            ),
+            content: Text(context.strings.overdueLongArchived(archived.length)),
           ),
         );
       } finally {
@@ -116,19 +122,19 @@ class _TasksScreenState extends State<TasksScreen> {
     final selected = await showMenu<String>(
       context: context,
       position: const RelativeRect.fromLTRB(1000, 1000, 16, 16),
-      items: const [
+      items: [
         PopupMenuItem(
           value: 'daily',
           child: ListTile(
-            leading: Icon(Icons.add),
-            title: Text('Задача на день'),
+            leading: const Icon(Icons.add),
+            title: Text(context.tr('Задача на день')),
           ),
         ),
         PopupMenuItem(
           value: 'long',
           child: ListTile(
-            leading: Icon(Icons.access_time),
-            title: Text('Долгосрочная задача'),
+            leading: const Icon(Icons.access_time),
+            title: Text(context.tr('Долгосрочная задача')),
           ),
         ),
       ],
@@ -160,10 +166,10 @@ class _TasksScreenState extends State<TasksScreen> {
     final archivedItems = appState.archivedTasks;
     final doneCount = items.where((t) => t.done).length;
     final title = _tab == _TasksTab.archive
-        ? 'Архив'
+        ? context.tr('Архив')
         : kind == TaskKind.daily
-        ? _todayLabel()
-        : kind.label;
+        ? _todayLabel(context)
+        : kind.localizedLabel(context);
 
     return SafeArea(
       child: Scaffold(
@@ -190,32 +196,36 @@ class _TasksScreenState extends State<TasksScreen> {
                         ),
                         if (_tab != _TasksTab.archive)
                           IconButton(
-                            tooltip: 'Сбросить все',
+                            tooltip: context.tr('Сбросить все'),
                             onPressed: items.isEmpty
                                 ? null
                                 : () async {
                                     final yes = await showDialog<bool>(
                                       context: context,
                                       builder: (context) => AlertDialog(
-                                        title: const Text(
-                                          'Сбросить все задачи?',
+                                        title: Text(
+                                          context.tr('Сбросить все задачи?'),
                                         ),
                                         content: Text(
                                           kind == TaskKind.daily
-                                              ? 'Задачи на день будут перенесены в архив.'
-                                              : 'Долгосрочные задачи будут перенесены в архив.',
+                                              ? context.tr(
+                                                  'Задачи на день будут перенесены в архив.',
+                                                )
+                                              : context.tr(
+                                                  'Долгосрочные задачи будут перенесены в архив.',
+                                                ),
                                         ),
                                         actions: [
                                           TextButton(
                                             onPressed: () => Navigator.of(
                                               context,
                                             ).pop(false),
-                                            child: const Text('Отмена'),
+                                            child: Text(context.tr('Отмена')),
                                           ),
                                           FilledButton(
                                             onPressed: () =>
                                                 Navigator.of(context).pop(true),
-                                            child: const Text('В архив'),
+                                            child: Text(context.tr('В архив')),
                                           ),
                                         ],
                                       ),
@@ -245,17 +255,17 @@ class _TasksScreenState extends State<TasksScreen> {
                           segments: [
                             ButtonSegment(
                               value: _TasksTab.daily,
-                              label: const Text('Сегодня'),
+                              label: Text(context.tr('Сегодня')),
                             ),
                             if (hasLong)
-                              const ButtonSegment(
+                              ButtonSegment(
                                 value: _TasksTab.long,
-                                label: Text('Долгосрочные'),
+                                label: Text(context.tr('Долгосрочные')),
                               ),
                             if (hasArchive)
-                              const ButtonSegment(
+                              ButtonSegment(
                                 value: _TasksTab.archive,
-                                label: Text('Архив'),
+                                label: Text(context.tr('Архив')),
                               ),
                           ],
                           selected: {_tab},
@@ -268,20 +278,25 @@ class _TasksScreenState extends State<TasksScreen> {
                       ),
                     const SizedBox(height: 12),
                     if (_tab == _TasksTab.archive)
-                      Text('В архиве: ${archivedItems.length}')
+                      Text(context.strings.archiveCount(archivedItems.length))
                     else
-                      Text('Выполнено: $doneCount из ${items.length}'),
+                      Text(
+                        context.strings.tasksDoneCount(doneCount, items.length),
+                      ),
                   ],
                 ),
               ),
             ),
             if (_tab == _TasksTab.archive && archivedItems.isEmpty)
-              const SliverFillRemaining(
+              SliverFillRemaining(
                 hasScrollBody: false,
                 child: Padding(
-                  padding: EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(16),
                   child: Center(
-                    child: Text('Архив пуст.', textAlign: TextAlign.center),
+                    child: Text(
+                      context.tr('Архив пуст.'),
+                      textAlign: TextAlign.center,
+                    ),
                   ),
                 ),
               )
@@ -300,13 +315,13 @@ class _TasksScreenState extends State<TasksScreen> {
                 ),
               )
             else if (items.isEmpty)
-              const SliverFillRemaining(
+              SliverFillRemaining(
                 hasScrollBody: false,
                 child: Padding(
-                  padding: EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(16),
                   child: Center(
                     child: Text(
-                      'Пока нет задач.\nНажмите + чтобы добавить.',
+                      context.tr('Пока нет задач.\nНажмите + чтобы добавить.'),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -339,6 +354,9 @@ class _TasksScreenState extends State<TasksScreen> {
                               reason: 'manual_long',
                             )
                           : null,
+                      onSkip: kind == TaskKind.daily && !item.done
+                          ? () => appState.skipDailyTaskToday(item.id)
+                          : null,
                     );
                   },
                 ),
@@ -350,12 +368,13 @@ class _TasksScreenState extends State<TasksScreen> {
   }
 }
 
-String _todayLabel() {
+String _todayLabel(BuildContext context) {
   final now = DateTime.now();
-  final f = DateFormat('EEEE, d MMMM', 'ru_RU');
+  final locale = context.strings.isEn ? 'en_US' : 'ru_RU';
+  final f = DateFormat('EEEE, d MMMM', locale);
   final s = f.format(now);
   final capped = s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
-  return 'Сегодня: $capped';
+  return context.strings.todayLabel(capped);
 }
 
 class _TaskTile extends StatelessWidget {
@@ -366,6 +385,7 @@ class _TaskTile extends StatelessWidget {
     required this.onEdit,
     required this.onDelete,
     required this.onArchive,
+    required this.onSkip,
   });
 
   final TaskKind kind;
@@ -374,6 +394,7 @@ class _TaskTile extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final VoidCallback? onArchive;
+  final VoidCallback? onSkip;
 
   @override
   Widget build(BuildContext context) {
@@ -382,7 +403,7 @@ class _TaskTile extends StatelessWidget {
         (kind == TaskKind.long &&
             item.deadlineDateKey != null &&
             item.deadlineDateKey!.trim().isNotEmpty)
-        ? 'Дедлайн: ${item.deadlineDateKey}'
+        ? context.strings.deadline(item.deadlineDateKey!)
         : null;
 
     return Dismissible(
@@ -420,6 +441,14 @@ class _TaskTile extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(item.text),
+                      if (item.repeatDaily)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            context.tr('Повторяется каждый день'),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
                       if (deadlineLabel != null)
                         Padding(
                           padding: const EdgeInsets.only(top: 2),
@@ -434,33 +463,58 @@ class _TaskTile extends StatelessWidget {
               ),
               if (onArchive != null)
                 IconButton(
-                  tooltip: 'В архив',
+                  tooltip: context.tr('В архив'),
                   onPressed: onArchive,
                   icon: const Icon(Icons.archive_outlined),
                 ),
+              if (onSkip != null)
+                IconButton(
+                  tooltip: context.tr('Пропустить сегодня'),
+                  onPressed: () async {
+                    final yes = await showDialog<bool>(
+                      context: context,
+                      builder: (context) => AlertDialog(
+                        title: Text(context.tr('Пропустить сегодня?')),
+                        content: Text(item.text),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(context).pop(false),
+                            child: Text(context.tr('Отмена')),
+                          ),
+                          FilledButton(
+                            onPressed: () => Navigator.of(context).pop(true),
+                            child: Text(context.tr('Пропустить')),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (yes == true) onSkip!();
+                  },
+                  icon: const Icon(Icons.event_busy_outlined),
+                ),
               IconButton(
                 tooltip: lockedDoneDaily
-                    ? 'Выполненная задача заблокирована'
-                    : 'Редактировать',
+                    ? context.tr('Выполненная задача заблокирована')
+                    : context.tr('Редактировать'),
                 onPressed: lockedDoneDaily ? null : onEdit,
                 icon: const Icon(Icons.edit_outlined),
               ),
               IconButton(
-                tooltip: 'В архив',
+                tooltip: context.tr('В архив'),
                 onPressed: () async {
                   final yes = await showDialog<bool>(
                     context: context,
                     builder: (context) => AlertDialog(
-                      title: const Text('Перенести задачу в архив?'),
+                      title: Text(context.tr('Перенести задачу в архив?')),
                       content: Text(item.text),
                       actions: [
                         TextButton(
                           onPressed: () => Navigator.of(context).pop(false),
-                          child: const Text('Отмена'),
+                          child: Text(context.tr('Отмена')),
                         ),
                         FilledButton(
                           onPressed: () => Navigator.of(context).pop(true),
-                          child: const Text('В архив'),
+                          child: Text(context.tr('В архив')),
                         ),
                       ],
                     ),
@@ -486,15 +540,12 @@ class _ArchivedTaskTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final archivedAt = DateTime.fromMillisecondsSinceEpoch(item.archivedAtMs);
-    final archivedLabel = DateFormat('d MMMM yyyy', 'ru_RU').format(archivedAt);
+    final locale = context.strings.isEn ? 'en_US' : 'ru_RU';
+    final archivedLabel = DateFormat('d MMMM yyyy', locale).format(archivedAt);
     final kindLabel = item.kind == TaskKind.daily
-        ? 'Ежедневная'
-        : 'Долгосрочная';
-    final reasonLabel = switch (item.reason) {
-      'daily_completed' => 'выполнена',
-      'long_overdue' => 'просрочен дедлайн',
-      _ => 'перенесена вручную',
-    };
+        ? context.strings.archivedTaskKindDaily()
+        : context.strings.archivedTaskKindLong();
+    final reasonLabel = context.strings.reasonLabel(item.reason);
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -503,29 +554,29 @@ class _ArchivedTaskTile extends StatelessWidget {
         title: Text(item.text),
         subtitle: Text(
           [
-            '$kindLabel задача, $reasonLabel',
-            'Архив: $archivedLabel',
+            context.strings.kindTask(kindLabel, reasonLabel),
+            context.strings.archivedAt(archivedLabel),
             if (item.deadlineDateKey != null)
-              'Дедлайн: ${item.deadlineDateKey}',
+              context.strings.deadline(item.deadlineDateKey!),
           ].join('\n'),
         ),
         isThreeLine: item.deadlineDateKey != null,
         trailing: IconButton(
-          tooltip: 'Удалить из архива',
+          tooltip: context.tr('Удалить из архива'),
           onPressed: () async {
             final yes = await showDialog<bool>(
               context: context,
               builder: (context) => AlertDialog(
-                title: const Text('Удалить из архива?'),
+                title: Text(context.tr('Удалить из архива?')),
                 content: Text(item.text),
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(false),
-                    child: const Text('Отмена'),
+                    child: Text(context.tr('Отмена')),
                   ),
                   FilledButton(
                     onPressed: () => Navigator.of(context).pop(true),
-                    child: const Text('Удалить'),
+                    child: Text(context.tr('Удалить')),
                   ),
                 ],
               ),

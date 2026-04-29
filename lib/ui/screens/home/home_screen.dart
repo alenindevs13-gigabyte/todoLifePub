@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../l10n/app_strings.dart';
 import '../../../models/habit_item.dart';
 import '../../scope/app_state_scope.dart';
 import '../calendar/calendar_screen.dart';
@@ -497,8 +498,30 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   ];
 
+  static const _quotesEn = <_ScreenQuote>[
+    _ScreenQuote(text: 'Start small, but start today.', author: 'todoLife'),
+    _ScreenQuote(text: 'Discipline beats motivation.', author: 'todoLife'),
+    _ScreenQuote(text: 'Do the important thing first.', author: 'todoLife'),
+    _ScreenQuote(
+      text: 'Success is the sum of small efforts repeated every day.',
+      author: 'Robert Collier',
+    ),
+    _ScreenQuote(text: 'The path is built step by step.', author: 'todoLife'),
+    _ScreenQuote(text: 'Strong habits are quiet habits.', author: 'todoLife'),
+    _ScreenQuote(
+      text: 'Order is a luxury available to everyone.',
+      author: 'todoLife',
+    ),
+    _ScreenQuote(
+      text: 'Where attention goes, growth follows.',
+      author: 'todoLife',
+    ),
+  ];
+
   void _nextQuote() {
-    final n = _quotes.length;
+    final appState = AppStateScope.maybeOf(context);
+    final quotes = appState?.locale.languageCode == 'en' ? _quotesEn : _quotes;
+    final n = quotes.length;
     if (n == 0) return;
     setState(() {
       if (n == 1) {
@@ -572,6 +595,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final selectedKey = _dateKey(selected);
     final selectedEvents = appState.eventsForDateKey(selectedKey);
     final activeHabits = appState.activeHabits;
+    final hiddenHomeHabits = appState.hiddenHomeHabits;
 
     return Stack(
       children: [
@@ -642,7 +666,41 @@ class _HomeScreenState extends State<HomeScreen> {
                         right: 0,
                         top: 54,
                         height: 98,
-                        child: _HabitGlassStrip(habits: activeHabits),
+                        child: _HabitGlassStrip(
+                          habits: activeHabits,
+                          onHide: (habit) async {
+                            await appState.setHabitHiddenOnHome(habit.id, true);
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  context.strings.hiddenHabit(habit.title),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+
+                    if (hiddenHomeHabits.isNotEmpty)
+                      Positioned(
+                        left: -18,
+                        top: activeHabits.isEmpty ? 72 : 142,
+                        child: _HiddenHabitsHandle(
+                          count: hiddenHomeHabits.length,
+                          onReveal: () async {
+                            final count = hiddenHomeHabits.length;
+                            await appState.showHiddenHabitsOnHome();
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  context.strings.restoredHabits(count),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                       ),
 
                     // Motivation quote (auto-rotate every 30s)
@@ -661,7 +719,13 @@ class _HomeScreenState extends State<HomeScreen> {
                             switchOutCurve: Curves.easeIn,
                             child: _QuoteView(
                               key: ValueKey('quote_$_quoteIndex'),
-                              quote: _quotes[_quoteIndex],
+                              quote:
+                                  (context.strings.isEn
+                                  ? _quotesEn
+                                  : _quotes)[_quoteIndex %
+                                      (context.strings.isEn
+                                          ? _quotesEn.length
+                                          : _quotes.length)],
                             ),
                           ),
                         ),
@@ -687,20 +751,23 @@ class _HomeScreenState extends State<HomeScreen> {
                           final create = await showDialog<bool>(
                             context: context,
                             builder: (dialogContext) => AlertDialog(
-                              title: const Text('Создать событие?'),
+                              title: Text(context.tr('Создать событие?')),
                               content: Text(
-                                DateFormat('d MMMM yyyy', 'ru_RU').format(d),
+                                DateFormat(
+                                  'd MMMM yyyy',
+                                  context.strings.isEn ? 'en_US' : 'ru_RU',
+                                ).format(d),
                               ),
                               actions: [
                                 TextButton(
                                   onPressed: () =>
                                       Navigator.of(dialogContext).pop(false),
-                                  child: const Text('Отмена'),
+                                  child: Text(context.tr('Отмена')),
                                 ),
                                 FilledButton(
                                   onPressed: () =>
                                       Navigator.of(dialogContext).pop(true),
-                                  child: const Text('Да'),
+                                  child: Text(context.tr('Да')),
                                 ),
                               ],
                             ),
@@ -741,9 +808,10 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _HabitGlassStrip extends StatelessWidget {
-  const _HabitGlassStrip({required this.habits});
+  const _HabitGlassStrip({required this.habits, required this.onHide});
 
   final List<HabitItem> habits;
+  final ValueChanged<HabitItem> onHide;
 
   @override
   Widget build(BuildContext context) {
@@ -754,8 +822,100 @@ class _HabitGlassStrip extends StatelessWidget {
       separatorBuilder: (_, _) => const SizedBox(width: 10),
       itemBuilder: (context, i) {
         final h = habits[i];
-        return _HabitGlassCard(title: h.title, days: h.daysCount(now));
+        return Dismissible(
+          key: ValueKey('home-habit-${h.id}'),
+          direction: DismissDirection.up,
+          onDismissed: (_) => onHide(h),
+          background: const _HabitDismissBackground(),
+          child: _HabitGlassCard(title: h.title, days: h.daysCount(now)),
+        );
       },
+    );
+  }
+}
+
+class _HiddenHabitsHandle extends StatelessWidget {
+  const _HiddenHabitsHandle({required this.count, required this.onReveal});
+
+  final int count;
+  final VoidCallback onReveal;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onReveal,
+      onHorizontalDragEnd: (_) => onReveal(),
+      onVerticalDragEnd: (_) => onReveal(),
+      child: SizedBox(
+        width: 52,
+        height: 52,
+        child: Center(
+          child: Transform.rotate(
+            angle: math.pi / 4,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.12),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.24),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.18),
+                        blurRadius: 18,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: Transform.rotate(
+                    angle: -math.pi / 4,
+                    child: Center(
+                      child: count > 1
+                          ? Text(
+                              '$count',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.visibility_outlined,
+                              color: Colors.white,
+                              size: 17,
+                            ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HabitDismissBackground extends StatelessWidget {
+  const _HabitDismissBackground();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 98,
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.22),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: const Center(
+        child: Icon(Icons.visibility_off_outlined, color: Colors.white),
+      ),
     );
   }
 }
@@ -797,7 +957,7 @@ class _HabitGlassCard extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                'ДНЕЙ',
+                context.tr('ДНЕЙ'),
                 style: TextStyle(
                   color: Colors.white.withValues(alpha: 0.58),
                   fontSize: 8,
@@ -912,9 +1072,10 @@ class _BottomCalendar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final locale = context.strings.isEn ? 'en_US' : 'ru_RU';
     final dateText = DateFormat(
       'd MMMM yyyy',
-      'ru_RU',
+      locale,
     ).format(selected).toUpperCase();
 
     return Padding(
@@ -931,27 +1092,27 @@ class _BottomCalendar extends StatelessWidget {
                   color: Colors.white.withValues(alpha: 0.75),
                 ),
               ),
-              Expanded(
-                child: Text(
-                  dateText,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.42),
-                    fontSize: 11,
-                    letterSpacing: 2.8,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
               TextButton(
                 onPressed: onToday,
                 child: Text(
-                  'СЕГОДНЯ',
+                  context.tr('СЕГОДНЯ'),
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.72),
                     fontSize: 10,
                     letterSpacing: 2.2,
                     fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  dateText,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.42),
+                    fontSize: 11,
+                    letterSpacing: 2.8,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
@@ -1016,7 +1177,9 @@ class _BottomCalendar extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'СОБЫТИЙ: ${events.length}',
+                      context.strings.isEn
+                          ? 'EVENTS: ${events.length}'
+                          : 'СОБЫТИЙ: ${events.length}',
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.62),
                         fontSize: 9,
@@ -1044,7 +1207,7 @@ class _BottomCalendar extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
               child: Text(
-                'СОБЫТИЙ НЕТ',
+                context.strings.isEn ? 'NO EVENTS' : 'СОБЫТИЙ НЕТ',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Colors.white.withValues(alpha: 0.45),
@@ -1095,7 +1258,10 @@ class _MiniDay extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              DateFormat('EE', 'ru_RU').format(date).toUpperCase(),
+              DateFormat(
+                'EE',
+                context.strings.isEn ? 'en_US' : 'ru_RU',
+              ).format(date).toUpperCase(),
               style: TextStyle(
                 color: fg,
                 fontSize: 9,

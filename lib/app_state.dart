@@ -6,6 +6,7 @@ import 'dart:io';
 import 'models/archived_task_item.dart';
 import 'models/task_item.dart';
 import 'models/calendar_event.dart';
+import 'models/finance_drafts.dart';
 import 'models/habit_item.dart';
 import 'models/salary_split.dart';
 import 'services/user_storage.dart';
@@ -27,7 +28,12 @@ class AppState extends ChangeNotifier {
        _appLock = AppLockService(_storage),
        _analytics = analytics ?? AnalyticsService(),
        _logs = logs ?? LogService(_storage),
-       _bugReports = bugReports ?? BugReportService(_storage);
+       _bugReports = bugReports ?? BugReportService(_storage) {
+    _themeMode = _storage.loadTheme();
+    _locale = _storage.loadLanguageCode() == 'en'
+        ? const Locale('en', 'US')
+        : const Locale('ru', 'RU');
+  }
 
   final UserStorage _storage;
   NotificationsService? _notifications;
@@ -42,6 +48,7 @@ class AppState extends ChangeNotifier {
 
   List<TaskItem> _dailyTasks = const [];
   List<TaskItem> _longTasks = const [];
+  List<String> _dailyTaskTemplates = const [];
   List<ArchivedTaskItem> _archivedTasks = const [];
   List<CalendarEvent> _calendarEvents = const [];
   List<HabitItem> _habits = const [];
@@ -53,6 +60,8 @@ class AppState extends ChangeNotifier {
     manualAmounts: {},
   );
   List<SalarySplitSaved> _savedSalarySplits = const [];
+  DepositCalculatorDraft _depositCalculatorDraft = DepositCalculatorDraft.empty;
+  SavingsPlanDraft _savingsPlanDraft = SavingsPlanDraft.empty;
 
   AppLockSettings _lockSettings = const AppLockSettings(
     enabled: false,
@@ -84,6 +93,17 @@ class AppState extends ChangeNotifier {
   List<ArchivedTaskItem> get archivedTasks => _archivedTasks;
   bool get taskArchiveCleanupEnabled => _taskArchiveCleanupEnabled;
   int get taskArchiveCleanupDays => _taskArchiveCleanupDays;
+  Future<bool?> notificationsEnabled() {
+    final notifications = _notifications;
+    if (notifications == null) return Future.value(null);
+    return notifications.notificationsEnabled();
+  }
+
+  Future<void> showTestNotification() async {
+    await _notifications?.showTestNotification(
+      isEn: _locale.languageCode == 'en',
+    );
+  }
 
   List<TaskItem> tasks(TaskKind kind) {
     switch (kind) {
@@ -108,6 +128,12 @@ class AppState extends ChangeNotifier {
     if (lastDay == null || lastDay.isBefore(today)) {
       // New day: переносим незавершённые задачи на сегодня, выполненные архивируем.
       final archivedAtMs = today.millisecondsSinceEpoch;
+      final repeatTemplates = {
+        ..._dailyTaskTemplates,
+        ..._dailyTasks
+            .where((t) => t.repeatDaily && t.id.isNotEmpty)
+            .map((t) => t.text.trim()),
+      }.where((t) => t.isNotEmpty).toList(growable: false);
       final completed = _dailyTasks
           .where((t) => t.done && t.id.isNotEmpty)
           .map(
@@ -121,8 +147,28 @@ class AppState extends ChangeNotifier {
           .toList(growable: false);
       final carried = _dailyTasks
           .where((t) => !t.done && t.id.isNotEmpty)
-          .toList(growable: false);
-      _dailyTasks = carried;
+          .toList(growable: true);
+      for (final template in repeatTemplates) {
+        final alreadyVisible = carried.any(
+          (t) =>
+              t.repeatDaily &&
+              t.text.trim().toLowerCase() == template.trim().toLowerCase(),
+        );
+        if (alreadyVisible) continue;
+        carried.insert(
+          0,
+          TaskItem(
+            id: '$archivedAtMs-${template.hashCode}-repeat',
+            text: template,
+            done: false,
+            createdAtMs: archivedAtMs,
+            repeatDaily: true,
+          ),
+        );
+      }
+      _dailyTasks = carried.toList(growable: false);
+      _dailyTaskTemplates = repeatTemplates;
+      await _storage.saveDailyTaskTemplates(_dailyTaskTemplates);
       if (completed.isNotEmpty) {
         _archivedTasks = _mergeArchived(completed, _archivedTasks);
         await _storage.saveArchivedTasks(_archivedTasks);
@@ -136,10 +182,15 @@ class AppState extends ChangeNotifier {
 
   SalarySplitDraft get salarySplitDraft => _salarySplitDraft;
   List<SalarySplitSaved> get savedSalarySplits => _savedSalarySplits;
+  DepositCalculatorDraft get depositCalculatorDraft => _depositCalculatorDraft;
+  SavingsPlanDraft get savingsPlanDraft => _savingsPlanDraft;
   List<CalendarEvent> get calendarEvents => _calendarEvents;
   List<HabitItem> get habits => _habits;
   List<HabitItem> get activeHabits => _habits
-      .where((h) => h.daysCount(DateTime.now()) > 0)
+      .where((h) => !h.hiddenOnHome && h.daysCount(DateTime.now()) > 0)
+      .toList(growable: false);
+  List<HabitItem> get hiddenHomeHabits => _habits
+      .where((h) => h.hiddenOnHome && h.daysCount(DateTime.now()) > 0)
       .toList(growable: false);
 
   Future<void> init() async {
@@ -156,6 +207,7 @@ class AppState extends ChangeNotifier {
     // Lock requires PIN. If no PIN is set, keep app unlocked even if enabled.
     _locked = _lockSettings.enabled && await appLockHasPin();
     _dailyTasks = await _storage.loadTasks(TaskKind.daily);
+    _dailyTaskTemplates = await _storage.loadDailyTaskTemplates();
     _longTasks = await _storage.loadTasks(TaskKind.long);
     _archivedTasks = await _storage.loadArchivedTasks();
     _taskArchiveCleanupEnabled = _storage.loadTaskArchiveCleanupEnabled();
@@ -170,6 +222,8 @@ class AppState extends ChangeNotifier {
     flushBugReportsQueue();
     _salarySplitDraft = await _storage.loadSalarySplitDraft();
     _savedSalarySplits = await _storage.loadSavedSalarySplits();
+    _depositCalculatorDraft = await _storage.loadDepositCalculatorDraft();
+    _savingsPlanDraft = await _storage.loadSavingsPlanDraft();
     // Show onboarding only on mobile platforms.
     _showPrivacyOnboarding =
         (Platform.isAndroid || Platform.isIOS) &&
@@ -287,10 +341,17 @@ class AppState extends ChangeNotifier {
   /// Sends bug report to configured endpoint.
   /// If sending fails, saves it to an offline queue.
   Future<bool> sendBugReport(String reportText) async {
-    final ok = await _bugReports.sendNow(reportText);
-    if (ok) return true;
-    await _bugReports.enqueue(reportText);
-    return false;
+    final result = await sendBugReportDetailed(reportText);
+    return result.sent;
+  }
+
+  Future<BugReportSendResult> sendBugReportDetailed(String reportText) async {
+    final result = await _bugReports.sendNowDetailed(reportText);
+    if (result.sent) return result;
+    if (result.shouldQueue) {
+      await _bugReports.enqueue(reportText);
+    }
+    return result;
   }
 
   /// Attempts to send all queued bug reports.
@@ -441,7 +502,11 @@ class AppState extends ChangeNotifier {
 
     // Mark as shown for today (even if there are no tasks), so it happens once per day.
     await _storage.saveDailySummaryShownDate(today);
-    await _notifications?.showDailyTasksSummary(day: today, tasks: _dailyTasks);
+    await _notifications?.showDailyTasksSummary(
+      day: today,
+      tasks: _dailyTasks,
+      isEn: _locale.languageCode == 'en',
+    );
   }
 
   Future<void> setTheme(ThemeMode mode) async {
@@ -485,6 +550,10 @@ class AppState extends ChangeNotifier {
       list.where((t) => t.id != id).toList(growable: false),
     );
     await _cleanupArchiveIfNeeded();
+  }
+
+  Future<void> skipDailyTaskToday(String id) async {
+    await archiveTask(TaskKind.daily, id, reason: 'daily_skipped');
   }
 
   Future<void> deleteArchivedTask(String id) async {
@@ -559,6 +628,7 @@ class AppState extends ChangeNotifier {
     String? id,
     required String text,
     String? deadlineDateKey,
+    bool repeatDaily = false,
   }) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     final normalized = text.trim();
@@ -573,6 +643,7 @@ class AppState extends ChangeNotifier {
       nextTask = updated[existingIndex].copyWith(
         text: normalized,
         deadlineDateKey: deadlineDateKey,
+        repeatDaily: kind == TaskKind.daily ? repeatDaily : false,
       );
       updated[existingIndex] = nextTask;
     } else {
@@ -583,6 +654,7 @@ class AppState extends ChangeNotifier {
         done: false,
         createdAtMs: now,
         deadlineDateKey: deadlineDateKey,
+        repeatDaily: kind == TaskKind.daily ? repeatDaily : false,
       );
       updated.insert(0, nextTask);
     }
@@ -591,11 +663,35 @@ class AppState extends ChangeNotifier {
     if (kind == TaskKind.daily) {
       final now = DateTime.now();
       await _storage.saveDailyTasksDate(DateTime(now.year, now.month, now.day));
+      await _syncDailyTaskTemplate(
+        oldText: existingIndex >= 0 ? list[existingIndex].text : null,
+        newText: normalized,
+        repeatDaily: repeatDaily,
+      );
     }
 
     if (kind == TaskKind.long) {
       await _syncLongTaskToCalendar(nextTask);
     }
+  }
+
+  Future<void> _syncDailyTaskTemplate({
+    required String? oldText,
+    required String newText,
+    required bool repeatDaily,
+  }) async {
+    final templates = _dailyTaskTemplates.toSet();
+    final old = oldText?.trim();
+    if (old != null && old.isNotEmpty && old != newText) {
+      templates.remove(old);
+    }
+    if (repeatDaily) {
+      templates.add(newText);
+    } else {
+      templates.remove(newText);
+    }
+    _dailyTaskTemplates = templates.toList(growable: false);
+    await _storage.saveDailyTaskTemplates(_dailyTaskTemplates);
   }
 
   Future<void> _syncLongTaskToCalendar(TaskItem task) async {
@@ -611,7 +707,9 @@ class AppState extends ChangeNotifier {
       id: eventId,
       title: task.text,
       dateKey: task.deadlineDateKey!,
-      note: 'Дедлайн долгосрочной задачи',
+      note: _locale.languageCode == 'en'
+          ? 'Long-term task deadline'
+          : 'Дедлайн долгосрочной задачи',
       sourceType: 'task',
       sourceId: task.id,
       createdAtMs: now,
@@ -771,12 +869,27 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> updateDepositCalculatorDraft(
+    DepositCalculatorDraft draft,
+  ) async {
+    _depositCalculatorDraft = draft;
+    await _storage.saveDepositCalculatorDraft(draft);
+    notifyListeners();
+  }
+
+  Future<void> updateSavingsPlanDraft(SavingsPlanDraft draft) async {
+    _savingsPlanDraft = draft;
+    await _storage.saveSavingsPlanDraft(draft);
+    notifyListeners();
+  }
+
   String exportUserDataJson() {
     // NOTE: should not be sent anywhere automatically. It's for user-controlled export.
     final map = <String, Object?>{
       'version': 1,
       'exportedAtMs': DateTime.now().millisecondsSinceEpoch,
       'dailyTasks': _dailyTasks.map((t) => t.toJson()).toList(),
+      'dailyTaskTemplates': _dailyTaskTemplates,
       'longTasks': _longTasks.map((t) => t.toJson()).toList(),
       'archivedTasks': _archivedTasks.map((t) => t.toJson()).toList(),
       'taskArchiveCleanupEnabled': _taskArchiveCleanupEnabled,
@@ -785,6 +898,8 @@ class AppState extends ChangeNotifier {
       'habits': _habits.map((h) => h.toJson()).toList(),
       'salarySplitDraft': _salarySplitDraft.toJson(),
       'savedSalarySplits': _savedSalarySplits.map((s) => s.toJson()).toList(),
+      'depositCalculatorDraft': _depositCalculatorDraft.toJson(),
+      'savingsPlanDraft': _savingsPlanDraft.toJson(),
     };
     return const JsonEncoder.withIndent('  ').convert(map);
   }
@@ -792,6 +907,7 @@ class AppState extends ChangeNotifier {
   Future<void> wipeAllUserData() async {
     await _storage.wipeAllUserData();
     _dailyTasks = const [];
+    _dailyTaskTemplates = const [];
     _longTasks = const [];
     _archivedTasks = const [];
     _calendarEvents = const [];
@@ -804,6 +920,8 @@ class AppState extends ChangeNotifier {
       manualAmounts: {},
     );
     _savedSalarySplits = const [];
+    _depositCalculatorDraft = DepositCalculatorDraft.empty;
+    _savingsPlanDraft = SavingsPlanDraft.empty;
     _ready = true;
     notifyListeners();
   }
@@ -858,13 +976,32 @@ class AppState extends ChangeNotifier {
     _habits = next;
     await _storage.saveHabits(_habits);
     if (isNew) {
-      await _notifications?.showHabitCreatedEncouragement(habit);
+      await _notifications?.showHabitCreatedEncouragement(
+        habit,
+        isEn: _locale.languageCode == 'en',
+      );
     }
     notifyListeners();
   }
 
   Future<void> deleteHabit(String id) async {
     _habits = _habits.where((h) => h.id != id).toList(growable: false);
+    await _storage.saveHabits(_habits);
+    notifyListeners();
+  }
+
+  Future<void> setHabitHiddenOnHome(String id, bool hidden) async {
+    _habits = _habits
+        .map((h) => h.id == id ? h.copyWith(hiddenOnHome: hidden) : h)
+        .toList(growable: false);
+    await _storage.saveHabits(_habits);
+    notifyListeners();
+  }
+
+  Future<void> showHiddenHabitsOnHome() async {
+    _habits = _habits
+        .map((h) => h.hiddenOnHome ? h.copyWith(hiddenOnHome: false) : h)
+        .toList(growable: false);
     await _storage.saveHabits(_habits);
     notifyListeners();
   }

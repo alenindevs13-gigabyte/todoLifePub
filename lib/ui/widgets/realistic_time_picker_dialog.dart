@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../l10n/app_strings.dart';
+
 enum _PickerMode { hours, minutes }
 
 /// A "reference-like" 12-hour time picker with:
@@ -26,10 +28,8 @@ class RealisticTimePickerDialog extends StatefulWidget {
   }) {
     return showDialog<TimeOfDay>(
       context: context,
-      builder: (context) => RealisticTimePickerDialog(
-        initial: initial,
-        minuteStep: minuteStep,
-      ),
+      builder: (context) =>
+          RealisticTimePickerDialog(initial: initial, minuteStep: minuteStep),
     );
   }
 
@@ -132,15 +132,13 @@ class _RealisticTimePickerDialogState extends State<RealisticTimePickerDialog> {
       if (_mode == _PickerMode.hours) {
         _hour12 = v.clamp(1, 12);
         _hCtrl.text = _pad2(_hour12);
-        _hCtrl.selection =
-            TextSelection.collapsed(offset: _hCtrl.text.length);
+        _hCtrl.selection = TextSelection.collapsed(offset: _hCtrl.text.length);
         _mFocus.requestFocus();
       } else {
         _minute = v.clamp(0, 59);
         _minute = _roundToStep(_minute, widget.minuteStep);
         _mCtrl.text = _pad2(_minute);
-        _mCtrl.selection =
-            TextSelection.collapsed(offset: _mCtrl.text.length);
+        _mCtrl.selection = TextSelection.collapsed(offset: _mCtrl.text.length);
       }
     });
   }
@@ -175,10 +173,13 @@ class _RealisticTimePickerDialogState extends State<RealisticTimePickerDialog> {
                     icon: const Icon(Icons.arrow_back),
                   ),
                   const SizedBox(width: 4),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Выберите время',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                      context.tr('Выберите время'),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
@@ -268,9 +269,15 @@ class _RealisticTimePickerDialogState extends State<RealisticTimePickerDialog> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  TextButton(onPressed: _cancel, child: const Text('Отмена')),
+                  TextButton(
+                    onPressed: _cancel,
+                    child: Text(context.tr('Отмена')),
+                  ),
                   const SizedBox(width: 8),
-                  FilledButton(onPressed: _accept, child: const Text('ОК')),
+                  FilledButton(
+                    onPressed: _accept,
+                    child: Text(context.tr('ОК')),
+                  ),
                 ],
               ),
             ],
@@ -510,7 +517,10 @@ class _ClockPainter extends CustomPainter {
       labels = List.generate(12, (i) => '${i == 0 ? 12 : i}');
     } else {
       final step = minuteStep <= 0 ? 5 : minuteStep;
-      labels = List.generate(60 ~/ step, (i) => (i * step).toString().padLeft(2, '0'));
+      labels = List.generate(
+        60 ~/ step,
+        (i) => (i * step).toString().padLeft(2, '0'),
+      );
     }
 
     final count = labels.length;
@@ -531,7 +541,10 @@ class _ClockPainter extends CustomPainter {
       );
       textPainter.text = TextSpan(text: labels[i], style: style);
       textPainter.layout();
-      final off = Offset(p.dx - textPainter.width / 2, p.dy - textPainter.height / 2);
+      final off = Offset(
+        p.dx - textPainter.width / 2,
+        p.dy - textPainter.height / 2,
+      );
       textPainter.paint(canvas, off);
     }
 
@@ -548,10 +561,7 @@ class _ClockPainter extends CustomPainter {
       center.dx + ux * (handLen - arrowLen),
       center.dy + uy * (handLen - arrowLen),
     );
-    final tip = Offset(
-      center.dx + ux * handLen,
-      center.dy + uy * handLen,
-    );
+    final tip = Offset(center.dx + ux * handLen, center.dy + uy * handLen);
     final perp = Offset(-uy, ux);
     final halfW = arrowLen * 0.48;
     final b1 = baseMid + perp * halfW;
@@ -596,4 +606,3 @@ class _ClockPainter extends CustomPainter {
         oldDelegate.surface != surface;
   }
 }
-

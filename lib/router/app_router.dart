@@ -9,7 +9,9 @@ import '../ui/screens/calendar/calendar_screen.dart';
 import '../ui/screens/home/home_screen.dart';
 import '../ui/screens/quotes_home_screen.dart';
 import '../ui/screens/settings/settings_screen.dart';
+import '../ui/screens/settings/first_steps_screen.dart';
 import '../ui/screens/settings/privacy_screen.dart';
+import '../ui/screens/settings/notification_diagnostics_screen.dart';
 import '../ui/screens/tasks/task_edit_screen.dart';
 import '../ui/screens/tasks/task_list_screen.dart';
 
@@ -89,10 +91,20 @@ class AppRouter {
       ),
       GoRoute(
         path: '/settings/privacy',
+        builder: (context, state) =>
+            AppStateScope(notifier: appState, child: const PrivacyScreen()),
+      ),
+      GoRoute(
+        path: '/settings/notifications',
         builder: (context, state) => AppStateScope(
           notifier: appState,
-          child: const PrivacyScreen(),
+          child: const NotificationDiagnosticsScreen(),
         ),
+      ),
+      GoRoute(
+        path: '/settings/first-steps',
+        builder: (context, state) =>
+            AppStateScope(notifier: appState, child: const FirstStepsScreen()),
       ),
       GoRoute(
         path: '/tasks/edit',
@@ -126,4 +138,3 @@ class AppRouter {
     ),
   );
 }
-

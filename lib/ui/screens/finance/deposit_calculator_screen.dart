@@ -2,14 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '../../../l10n/app_strings.dart';
 import '../../../models/deposit_calc.dart';
+import '../../../models/finance_drafts.dart';
 import '../../formatters/thousands_separator_input_formatter.dart';
+import '../../scope/app_state_scope.dart';
 
 class DepositCalculatorScreen extends StatefulWidget {
   const DepositCalculatorScreen({super.key});
 
   @override
-  State<DepositCalculatorScreen> createState() => _DepositCalculatorScreenState();
+  State<DepositCalculatorScreen> createState() =>
+      _DepositCalculatorScreenState();
 }
 
 class _DepositCalculatorScreenState extends State<DepositCalculatorScreen> {
@@ -18,7 +22,22 @@ class _DepositCalculatorScreenState extends State<DepositCalculatorScreen> {
   final _t = TextEditingController();
 
   DepositTermUnit _unit = DepositTermUnit.months;
+  bool _initialized = false;
   final _money = NumberFormat('#,##0.00', 'ru_RU');
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_initialized) return;
+    final draft = AppStateScope.of(context).depositCalculatorDraft;
+    _p.text = draft.principal == 0 ? '' : _fmtInput(draft.principal);
+    _r.text = draft.ratePercentPerYear == 0
+        ? ''
+        : _fmtInput(draft.ratePercentPerYear);
+    _t.text = draft.termValue == 0 ? '' : _fmtInput(draft.termValue);
+    _unit = draft.termUnit;
+    _initialized = true;
+  }
 
   @override
   void dispose() {
@@ -35,7 +54,24 @@ class _DepositCalculatorScreenState extends State<DepositCalculatorScreen> {
         .trim();
     return double.tryParse(normalized) ?? 0;
   }
+
   String _fmtMoney(double v) => _money.format(v);
+
+  String _fmtInput(num value) {
+    final text = value.toStringAsFixed(value % 1 == 0 ? 0 : 2);
+    return text.replaceAll('.', ',');
+  }
+
+  Future<void> _persistDraft() async {
+    await AppStateScope.of(context).updateDepositCalculatorDraft(
+      DepositCalculatorDraft(
+        principal: _parse(_p.text),
+        ratePercentPerYear: _parse(_r.text),
+        termValue: _parse(_t.text),
+        termUnit: _unit,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +87,7 @@ class _DepositCalculatorScreenState extends State<DepositCalculatorScreen> {
     );
     final res = calculateDeposit(input);
     final error = (principal < 0 || rate < 0 || term < 0)
-        ? 'Значения не могут быть отрицательными.'
+        ? context.tr('Значения не могут быть отрицательными.')
         : null;
 
     return SafeArea(
@@ -59,7 +95,7 @@ class _DepositCalculatorScreenState extends State<DepositCalculatorScreen> {
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: [
           Text(
-            'Депозитный калькулятор',
+            context.tr('Депозитный калькулятор'),
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: 12),
@@ -67,27 +103,33 @@ class _DepositCalculatorScreenState extends State<DepositCalculatorScreen> {
             controller: _p,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [
-              FilteringTextInputFormatter.allow(
-                RegExp(r'[0-9\\s\\u00A0\\.,]'),
-              ),
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9\\s\\u00A0\\.,]')),
               ThousandsSeparatorInputFormatter(),
             ],
-            decoration: const InputDecoration(
-              labelText: 'Сумма вклада',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: context.tr('Сумма вклада'),
+              border: const OutlineInputBorder(),
             ),
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) async {
+              await _persistDraft();
+              if (mounted) setState(() {});
+            },
           ),
           const SizedBox(height: 10),
           TextField(
             controller: _r,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9\\.,]'))],
-            decoration: const InputDecoration(
-              labelText: 'Ставка, % годовых',
-              border: OutlineInputBorder(),
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9\\.,]')),
+            ],
+            decoration: InputDecoration(
+              labelText: context.tr('Ставка, % годовых'),
+              border: const OutlineInputBorder(),
             ),
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) async {
+              await _persistDraft();
+              if (mounted) setState(() {});
+            },
           ),
           const SizedBox(height: 10),
           Row(
@@ -95,34 +137,39 @@ class _DepositCalculatorScreenState extends State<DepositCalculatorScreen> {
               Expanded(
                 child: TextField(
                   controller: _t,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(RegExp(r'[0-9\\.,]')),
                   ],
-                  decoration: const InputDecoration(
-                    labelText: 'Срок',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: context.tr('Срок'),
+                    border: const OutlineInputBorder(),
                   ),
-                  onChanged: (_) => setState(() {}),
+                  onChanged: (_) async {
+                    await _persistDraft();
+                    if (mounted) setState(() {});
+                  },
                 ),
               ),
               const SizedBox(width: 12),
               DropdownButton<DepositTermUnit>(
                 value: _unit,
-                items: const [
+                items: [
                   DropdownMenuItem(
                     value: DepositTermUnit.months,
-                    child: Text('мес'),
+                    child: Text(context.tr('мес')),
                   ),
                   DropdownMenuItem(
                     value: DepositTermUnit.years,
-                    child: Text('лет'),
+                    child: Text(context.tr('лет')),
                   ),
                 ],
                 onChanged: (v) {
                   if (v == null) return;
                   setState(() => _unit = v);
+                  _persistDraft();
                 },
               ),
             ],
@@ -142,12 +189,16 @@ class _DepositCalculatorScreenState extends State<DepositCalculatorScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Итоговая сумма: ${_fmtMoney(res.total)}'),
-                  const SizedBox(height: 8),
-                  Text('Чистая прибыль: ${_fmtMoney(res.profit)}'),
+                  Text(
+                    '${context.tr('Итоговая сумма:')} ${_fmtMoney(res.total)}',
+                  ),
                   const SizedBox(height: 8),
                   Text(
-                    'Капитализация: 12 раз в год',
+                    '${context.tr('Чистая прибыль:')} ${_fmtMoney(res.profit)}',
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    context.tr('Капитализация: 12 раз в год'),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
@@ -159,4 +210,3 @@ class _DepositCalculatorScreenState extends State<DepositCalculatorScreen> {
     );
   }
 }
-

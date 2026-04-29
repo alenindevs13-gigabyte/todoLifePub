@@ -15,6 +15,7 @@ class NotificationsService {
 
   final FlutterLocalNotificationsPlugin _plugin;
   final Random _random = Random();
+  int _notificationNonce = 0;
   static const _habitEncouragements = <String>[
     'Маленький шаг каждый день.',
     'Отличное начало. Главное - регулярность.',
@@ -26,6 +27,18 @@ class NotificationsService {
     'Ты задал направление. Держим темп.',
     'Каждая привычка - инвестиция в будущего себя.',
     'Пусть прогресс будет спокойным и ежедневным.',
+  ];
+  static const _habitEncouragementsEn = <String>[
+    'One small step every day.',
+    'Great start. Consistency matters most.',
+    'Today you already chose yourself.',
+    'Let this habit become a quiet strength.',
+    'One day at a time is how results are built.',
+    'The start is set. Tomorrow will be easier to repeat.',
+    'Stability begins with the first step.',
+    'You set the direction. Keep the pace.',
+    'Every habit is an investment in your future self.',
+    'Let progress be calm and daily.',
   ];
 
   static Future<NotificationsService> createAndInit() async {
@@ -69,6 +82,7 @@ class NotificationsService {
   Future<void> showDailyTasksSummary({
     required DateTime day,
     required List<TaskItem> tasks,
+    required bool isEn,
   }) async {
     if (kIsWeb) return;
     if (tasks.isEmpty) return;
@@ -83,7 +97,10 @@ class NotificationsService {
         .map((t) => '• ${t.text.trim()}')
         .toList(growable: false);
     final extra = tasks.length - lines.length;
-    final body = [...lines, if (extra > 0) '…и ещё $extra'].join('\n');
+    final body = [
+      ...lines,
+      if (extra > 0) (isEn ? '…and $extra more' : '…и ещё $extra'),
+    ].join('\n');
 
     final androidDetails = AndroidNotificationDetails(
       'daily_tasks_summary',
@@ -94,10 +111,10 @@ class NotificationsService {
       playSound: true,
       enableVibration: true,
       channelShowBadge: false,
-      actions: const [
+      actions: [
         AndroidNotificationAction(
           'next',
-          'Далее',
+          isEn ? 'Next' : 'Далее',
           showsUserInterface: false,
           cancelNotification: true,
         ),
@@ -107,19 +124,22 @@ class NotificationsService {
     final details = NotificationDetails(android: androidDetails);
     await _plugin.show(
       id: id,
-      title: 'Задачи на сегодня',
+      title: isEn ? 'Tasks for today' : 'Задачи на сегодня',
       body: body,
       notificationDetails: details,
       payload: dateKey,
     );
   }
 
-  Future<void> showHabitCreatedEncouragement(HabitItem habit) async {
+  Future<void> showHabitCreatedEncouragement(
+    HabitItem habit, {
+    required bool isEn,
+  }) async {
     if (kIsWeb) return;
     if (habit.title.trim().isEmpty) return;
 
     final androidDetails = AndroidNotificationDetails(
-      'habit_created_no_badge_v2',
+      'habit_created_alerts_no_badge_v3',
       'Habit encouragement',
       channelDescription: 'Encouragement shown after creating a new habit',
       importance: Importance.max,
@@ -130,15 +150,53 @@ class NotificationsService {
     );
 
     final details = NotificationDetails(android: androidDetails);
-    final encouragement =
-        _habitEncouragements[_random.nextInt(_habitEncouragements.length)];
+    final phrases = isEn ? _habitEncouragementsEn : _habitEncouragements;
+    final encouragement = phrases[_random.nextInt(phrases.length)];
     await _plugin.show(
-      id: _stableId('habit_created:${habit.id}'),
-      title: 'Отличное начало',
-      body: 'Привычка "${habit.title}" создана. $encouragement',
+      id: _nextNotificationId(),
+      title: isEn ? 'Great start' : 'Отличное начало',
+      body: isEn
+          ? 'Habit "${habit.title}" created. $encouragement'
+          : 'Привычка "${habit.title}" создана. $encouragement',
       notificationDetails: details,
       payload: habit.id,
     );
+  }
+
+  Future<bool?> notificationsEnabled() async {
+    if (kIsWeb) return null;
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    return android?.areNotificationsEnabled();
+  }
+
+  Future<void> showTestNotification({required bool isEn}) async {
+    if (kIsWeb) return;
+    final androidDetails = AndroidNotificationDetails(
+      'notification_diagnostics',
+      'Notification diagnostics',
+      channelDescription: 'Test notification for notification diagnostics',
+      importance: Importance.max,
+      priority: Priority.high,
+      playSound: true,
+      enableVibration: true,
+      channelShowBadge: false,
+    );
+    await _plugin.show(
+      id: _nextNotificationId(),
+      title: isEn ? 'todoLife works' : 'todoLife работает',
+      body: '',
+      notificationDetails: NotificationDetails(android: androidDetails),
+      payload: 'notification_diagnostics',
+    );
+  }
+
+  int _nextNotificationId() {
+    _notificationNonce = (_notificationNonce + 1) & 0xFFFF;
+    final nowPart = DateTime.now().microsecondsSinceEpoch & 0x7FFF0000;
+    return (nowPart | _notificationNonce) & 0x7FFFFFFF;
   }
 
   Future<void> scheduleOrUpdateForCalendarEvent(CalendarEvent e) async {

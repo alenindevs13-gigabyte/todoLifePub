@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../app_state.dart';
 import '../../scope/app_state_scope.dart';
@@ -7,72 +8,246 @@ class PrivacyOnboardingScreen extends StatefulWidget {
   const PrivacyOnboardingScreen({super.key});
 
   @override
-  State<PrivacyOnboardingScreen> createState() => _PrivacyOnboardingScreenState();
+  State<PrivacyOnboardingScreen> createState() =>
+      _PrivacyOnboardingScreenState();
 }
 
 class _PrivacyOnboardingScreenState extends State<PrivacyOnboardingScreen> {
   bool _showPinSetup = false;
+  bool _showPinOffer = false;
+  int _page = 0;
+
+  static const _ruPages = [
+    (
+      icon: Icons.home_outlined,
+      title: 'Главная',
+      text:
+          'Здесь видны привычки, цитаты и быстрый календарь. Главная помогает начать день без лишних переходов.',
+    ),
+    (
+      icon: Icons.checklist_outlined,
+      title: 'Задачи',
+      text:
+          'Ежедневные задачи переносятся на следующий день, выполненные попадают в архив, долгосрочные можно вести с дедлайном.',
+    ),
+    (
+      icon: Icons.calendar_month_outlined,
+      title: 'Календарь и привычки',
+      text:
+          'Создавайте события, включайте напоминания и закрепляйте привычки на главном экране.',
+    ),
+    (
+      icon: Icons.settings_outlined,
+      title: 'Настройки',
+      text:
+          'Настройте тему, язык, уведомления, архив задач и защиту данных. После обучения предложим установить PIN.',
+    ),
+  ];
+
+  static const _enPages = [
+    (
+      icon: Icons.home_outlined,
+      title: 'Home',
+      text:
+          'See habits, quotes, and the quick calendar. Home helps you start the day without extra navigation.',
+    ),
+    (
+      icon: Icons.checklist_outlined,
+      title: 'Tasks',
+      text:
+          'Daily tasks carry over, completed tasks go to the archive, and long-term tasks can have deadlines.',
+    ),
+    (
+      icon: Icons.calendar_month_outlined,
+      title: 'Calendar and habits',
+      text:
+          'Create events, enable reminders, and pin habit trackers to the home screen.',
+    ),
+    (
+      icon: Icons.settings_outlined,
+      title: 'Settings',
+      text:
+          'Adjust theme, language, notifications, archive cleanup, and data protection. We will offer a PIN after onboarding.',
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
     final appState = AppStateScope.of(context);
     final isEn = appState.locale.languageCode == 'en';
+    final background = Theme.of(context).colorScheme.surface;
 
     if (_showPinSetup) {
-      return _PinSetupPage(
-        appState: appState,
-        isEn: isEn,
-        onBack: () => setState(() => _showPinSetup = false),
+      return _OnboardingSystemChrome(
+        background: background,
+        child: _PinSetupPage(
+          appState: appState,
+          isEn: isEn,
+          onBack: () => setState(() => _showPinSetup = false),
+        ),
       );
     }
 
-    return SafeArea(
-      child: Scaffold(
-        body: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Card(
+    if (!_showPinOffer) {
+      final pages = isEn ? _enPages : _ruPages;
+      final item = pages[_page];
+      final isLast = _page == pages.length - 1;
+
+      return _OnboardingSystemChrome(
+        background: background,
+        child: SafeArea(
+          child: Scaffold(
+            backgroundColor: background,
+            body: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        isEn ? 'Protect your data' : 'Защитите ваши данные',
-                        style: Theme.of(context).textTheme.titleLarge,
-                        textAlign: TextAlign.center,
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              _FramedBackButton(
+                                enabled: _page > 0,
+                                onPressed: () => setState(() => _page--),
+                              ),
+                              const Spacer(),
+                              _OnboardingLanguageSwitch(appState: appState),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Icon(item.icon, size: 52),
+                          const SizedBox(height: 16),
+                          Text(
+                            item.title,
+                            style: Theme.of(context).textTheme.headlineSmall,
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(item.text, textAlign: TextAlign.center),
+                          const SizedBox(height: 20),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              for (var i = 0; i < pages.length; i++)
+                                Container(
+                                  width: i == _page ? 20 : 8,
+                                  height: 8,
+                                  margin: const EdgeInsets.symmetric(
+                                    horizontal: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(99),
+                                    color: i == _page
+                                        ? Theme.of(context).colorScheme.primary
+                                        : Theme.of(
+                                            context,
+                                          ).colorScheme.outlineVariant,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 20),
+                          FilledButton(
+                            onPressed: () {
+                              if (isLast) {
+                                setState(() => _showPinOffer = true);
+                              } else {
+                                setState(() => _page++);
+                              }
+                            },
+                            child: Text(
+                              isLast
+                                  ? (isEn ? 'Finish' : 'Завершить')
+                                  : (isEn ? 'Next' : 'Далее'),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () =>
+                                setState(() => _showPinOffer = true),
+                            child: Text(isEn ? 'Skip tutorial' : 'Пропустить'),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        isEn
-                            ? 'You can set a PIN to protect tasks and finance screens if someone gets access to your phone.'
-                            : 'Можно установить PIN-код, чтобы защитить задачи и финансы, если кто-то возьмёт телефон.',
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 16),
-                      FilledButton(
-                        onPressed: () => setState(() => _showPinSetup = true),
-                        child: Text(isEn ? 'Set PIN' : 'Установить PIN'),
-                      ),
-                      const SizedBox(height: 8),
-                      OutlinedButton(
-                        onPressed: () async {
-                          await appState.dismissPrivacyOnboarding();
-                        },
-                        child: Text(isEn ? 'Skip for now' : 'Позже'),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        isEn
-                            ? 'You can always change this later in Settings → Privacy.'
-                            : 'Можно изменить позже в Настройки → Конфиденциальность.',
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return _OnboardingSystemChrome(
+      background: background,
+      child: SafeArea(
+        child: Scaffold(
+          backgroundColor: background,
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            _FramedBackButton(
+                              onPressed: () => setState(() {
+                                _showPinOffer = false;
+                                _page = (isEn ? _enPages : _ruPages).length - 1;
+                              }),
+                            ),
+                            const Spacer(),
+                            _OnboardingLanguageSwitch(appState: appState),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          isEn ? 'Protect your data' : 'Защитите ваши данные',
+                          style: Theme.of(context).textTheme.titleLarge,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          isEn
+                              ? 'You can set a PIN to protect tasks and finance screens if someone gets access to your phone.'
+                              : 'Можно установить PIN-код, чтобы защитить задачи и финансы, если кто-то возьмёт телефон.',
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 16),
+                        FilledButton(
+                          onPressed: () => setState(() => _showPinSetup = true),
+                          child: Text(isEn ? 'Set PIN' : 'Установить PIN'),
+                        ),
+                        const SizedBox(height: 8),
+                        OutlinedButton(
+                          onPressed: () async {
+                            await appState.dismissPrivacyOnboarding();
+                          },
+                          child: Text(isEn ? 'Skip for now' : 'Позже'),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          isEn
+                              ? 'You can always change this later in Settings → Privacy.'
+                              : 'Можно изменить позже в Настройки → Конфиденциальность.',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -80,6 +255,86 @@ class _PrivacyOnboardingScreenState extends State<PrivacyOnboardingScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _OnboardingSystemChrome extends StatelessWidget {
+  const _OnboardingSystemChrome({
+    required this.background,
+    required this.child,
+  });
+
+  final Color background;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarColor: background,
+        systemNavigationBarColor: background,
+        statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+        systemNavigationBarIconBrightness: isDark
+            ? Brightness.light
+            : Brightness.dark,
+      ),
+      child: ColoredBox(color: background, child: child),
+    );
+  }
+}
+
+class _FramedBackButton extends StatelessWidget {
+  const _FramedBackButton({required this.onPressed, this.enabled = true});
+
+  final VoidCallback onPressed;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: enabled ? onPressed : null,
+      child: Opacity(
+        opacity: enabled ? 1 : 0,
+        child: Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: scheme.outlineVariant),
+          ),
+          child: Icon(Icons.arrow_back, color: scheme.onSurface),
+        ),
+      ),
+    );
+  }
+}
+
+class _OnboardingLanguageSwitch extends StatelessWidget {
+  const _OnboardingLanguageSwitch({required this.appState});
+
+  final AppState appState;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = appState.locale.languageCode == 'en' ? 'en' : 'ru';
+    return SegmentedButton<String>(
+      showSelectedIcon: false,
+      style: const ButtonStyle(
+        visualDensity: VisualDensity.compact,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      segments: const [
+        ButtonSegment(value: 'ru', label: Text('RU')),
+        ButtonSegment(value: 'en', label: Text('EN')),
+      ],
+      selected: {selected},
+      onSelectionChanged: (value) {
+        appState.setLanguageCode(value.first);
+      },
     );
   }
 }
@@ -116,11 +371,17 @@ class _PinSetupPageState extends State<_PinSetupPage> {
     final a = _pin1.text.trim();
     final b = _pin2.text.trim();
     if (a.length < 4 || b.length < 4) {
-      setState(() => _error = 'PIN должен быть минимум 4 цифры');
+      setState(
+        () => _error = widget.isEn
+            ? 'PIN must be at least 4 digits'
+            : 'PIN должен быть минимум 4 цифры',
+      );
       return;
     }
     if (a != b) {
-      setState(() => _error = 'PIN не совпадает');
+      setState(
+        () => _error = widget.isEn ? 'PIN does not match' : 'PIN не совпадает',
+      );
       return;
     }
     setState(() {
@@ -140,7 +401,9 @@ class _PinSetupPageState extends State<_PinSetupPage> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = 'Не удалось сохранить PIN на этом устройстве';
+        _error = widget.isEn
+            ? 'Could not save PIN on this device'
+            : 'Не удалось сохранить PIN на этом устройстве';
       });
     }
   }
@@ -163,6 +426,14 @@ class _PinSetupPageState extends State<_PinSetupPage> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      Row(
+                        children: [
+                          _FramedBackButton(onPressed: widget.onBack),
+                          const Spacer(),
+                          _OnboardingLanguageSwitch(appState: widget.appState),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
                       Text(
                         isEn ? 'Set app PIN' : 'Установка PIN-кода',
                         style: Theme.of(context).textTheme.titleLarge,
@@ -203,7 +474,9 @@ class _PinSetupPageState extends State<_PinSetupPage> {
                             ? const SizedBox(
                                 width: 20,
                                 height: 20,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               )
                             : Text(isEn ? 'Set PIN' : 'Установить PIN'),
                       ),
@@ -229,4 +502,3 @@ class _PinSetupPageState extends State<_PinSetupPage> {
     );
   }
 }
-

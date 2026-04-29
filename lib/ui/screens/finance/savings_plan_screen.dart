@@ -4,13 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '../../../l10n/app_strings.dart';
+import '../../../models/finance_drafts.dart';
 import '../../formatters/thousands_separator_input_formatter.dart';
+import '../../scope/app_state_scope.dart';
 
 class SavingsPlanResult {
-  const SavingsPlanResult({
-    required this.monthlyPayment,
-    this.message,
-  });
+  const SavingsPlanResult({required this.monthlyPayment, this.message});
 
   final double monthlyPayment;
   final String? message;
@@ -49,7 +49,8 @@ SavingsPlanResult? computeSavingsPlan({
   if (goal <= fv0) {
     return const SavingsPlanResult(
       monthlyPayment: 0,
-      message: 'С учётом доходности и текущей суммы цель покрывается без ежемесячных взносов.',
+      message:
+          'С учётом доходности и текущей суммы цель покрывается без ежемесячных взносов.',
     );
   }
   final oneRn = math.pow(1.0 + rM, n).toDouble();
@@ -78,6 +79,23 @@ class _SavingsPlanScreenState extends State<SavingsPlanScreen> {
   final _months = TextEditingController();
   final _rate = TextEditingController();
   final _money = NumberFormat('#,##0.00', 'ru_RU');
+  bool _initialized = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_initialized) return;
+    final draft = AppStateScope.of(context).savingsPlanDraft;
+    _goal.text = draft.goal == 0 ? '' : _fmtInput(draft.goal);
+    _already.text = draft.alreadySaved == 0
+        ? ''
+        : _fmtInput(draft.alreadySaved);
+    _months.text = draft.months == 0 ? '' : draft.months.toString();
+    _rate.text = draft.annualRatePercent == 0
+        ? ''
+        : _fmtInput(draft.annualRatePercent);
+    _initialized = true;
+  }
 
   @override
   void dispose() {
@@ -103,6 +121,22 @@ class _SavingsPlanScreenState extends State<SavingsPlanScreen> {
 
   String _fmt(double v) => _money.format(v);
 
+  String _fmtInput(num value) {
+    final text = value.toStringAsFixed(value % 1 == 0 ? 0 : 2);
+    return text.replaceAll('.', ',');
+  }
+
+  Future<void> _persistDraft() async {
+    await AppStateScope.of(context).updateSavingsPlanDraft(
+      SavingsPlanDraft(
+        goal: _parse(_goal.text),
+        alreadySaved: _parse(_already.text),
+        months: _parseInt(_months.text),
+        annualRatePercent: _parse(_rate.text),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final goal = _parse(_goal.text);
@@ -123,14 +157,14 @@ class _SavingsPlanScreenState extends State<SavingsPlanScreen> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
           Text(
-            'План вкладов',
+            context.tr('План вкладов'),
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: 4),
           Text(
-            'Сколько ежемесячно откладывать, чтобы к сроку накопить цель, '
-            'с учётом текущей суммы и ожидаемой годовой доходности. '
-            'Взносы в конце месяца, капитализация — ежемесячно.',
+            context.tr(
+              'Сколько ежемесячно откладывать, чтобы к сроку накопить цель, с учётом текущей суммы и ожидаемой годовой доходности. Взносы в конце месяца, капитализация — ежемесячно.',
+            ),
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 16),
@@ -138,54 +172,66 @@ class _SavingsPlanScreenState extends State<SavingsPlanScreen> {
             controller: _goal,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [
-              FilteringTextInputFormatter.allow(
-                RegExp(r'[0-9\s\u00A0\.,]'),
-              ),
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9\s\u00A0\.,]')),
               ThousandsSeparatorInputFormatter(),
             ],
-            decoration: const InputDecoration(
-              labelText: 'Цель, ₽',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: context.tr('Цель, ₽'),
+              border: const OutlineInputBorder(),
             ),
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) async {
+              await _persistDraft();
+              if (mounted) setState(() {});
+            },
           ),
           const SizedBox(height: 10),
           TextField(
             controller: _already,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [
-              FilteringTextInputFormatter.allow(
-                RegExp(r'[0-9\s\u00A0\.,]'),
-              ),
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9\s\u00A0\.,]')),
               ThousandsSeparatorInputFormatter(),
             ],
-            decoration: const InputDecoration(
-              labelText: 'Уже накоплено, ₽',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: context.tr('Уже накоплено, ₽'),
+              border: const OutlineInputBorder(),
             ),
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) async {
+              await _persistDraft();
+              if (mounted) setState(() {});
+            },
           ),
           const SizedBox(height: 10),
           TextField(
             controller: _months,
             keyboardType: const TextInputType.numberWithOptions(decimal: false),
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: const InputDecoration(
-              labelText: 'Срок, месяцев',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: context.tr('Срок, месяцев'),
+              border: const OutlineInputBorder(),
             ),
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) async {
+              await _persistDraft();
+              if (mounted) setState(() {});
+            },
           ),
           const SizedBox(height: 10),
           TextField(
             controller: _rate,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9\.,]'))],
-            decoration: const InputDecoration(
-              labelText: 'Ожидаемая доходность, % годовых (0 — без роста)',
-              border: OutlineInputBorder(),
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9\.,]')),
+            ],
+            decoration: InputDecoration(
+              labelText: context.tr(
+                'Ожидаемая доходность, % годовых (0 — без роста)',
+              ),
+              border: const OutlineInputBorder(),
             ),
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) async {
+              await _persistDraft();
+              if (mounted) setState(() {});
+            },
           ),
           const SizedBox(height: 16),
           if (res != null)
@@ -196,18 +242,17 @@ class _SavingsPlanScreenState extends State<SavingsPlanScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (res.message != null) ...[
-                      Text(res.message!),
+                      Text(context.tr(res.message!)),
                     ] else ...[
                       Text(
-                        'Ежемесячный взнос',
+                        context.tr('Ежемесячный взнос'),
                         style: Theme.of(context).textTheme.labelLarge,
                       ),
                       const SizedBox(height: 8),
                       Text(
                         '${_fmt(res.monthlyPayment)} ₽',
-                        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                     ],
                   ],

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app_state.dart';
+import '../../../l10n/app_strings.dart';
 import '../../scope/app_state_scope.dart';
 
 class AppLockScreen extends StatefulWidget {
@@ -54,7 +55,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
     if (ok) {
       appState.unlock();
     } else {
-      setState(() => _error = 'Неверный PIN');
+      setState(() => _error = context.tr('Неверный PIN'));
     }
     setState(() => _busy = false);
   }
@@ -69,7 +70,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
     if (ok) {
       appState.unlock();
     } else {
-      setState(() => _error = 'Не удалось подтвердить');
+      setState(() => _error = context.tr('Не удалось подтвердить'));
     }
     setState(() => _busy = false);
   }
@@ -98,13 +99,13 @@ class _AppLockScreenState extends State<AppLockScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        'Приложение заблокировано',
+                        context.tr('Приложение заблокировано'),
                         style: Theme.of(context).textTheme.titleLarge,
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Введите PIN или подтвердите биометрию.',
+                        context.tr('Введите PIN или подтвердите биометрию.'),
                         style: Theme.of(context).textTheme.bodySmall,
                         textAlign: TextAlign.center,
                       ),
@@ -118,7 +119,9 @@ class _AppLockScreenState extends State<AppLockScreen> {
                         Column(
                           children: [
                             Text(
-                              'PIN-код не установлен.\nВы можете установить его позже в настройках.',
+                              context.tr(
+                                'PIN-код не установлен.\nВы можете установить его позже в настройках.',
+                              ),
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 12),
@@ -134,7 +137,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
                                       );
                                       appState.unlock();
                                     },
-                              child: const Text('Позже'),
+                              child: Text(context.tr('Позже')),
                             ),
                           ],
                         ),
@@ -155,7 +158,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
                           onPressed: _busy
                               ? null
                               : () => _unlockWithPin(appState),
-                          child: const Text('Разблокировать'),
+                          child: Text(context.tr('Разблокировать')),
                         ),
                       if (dev) ...[
                         if (hasPin) const SizedBox(height: 8),
@@ -163,8 +166,10 @@ class _AppLockScreenState extends State<AppLockScreen> {
                           onPressed: _busy
                               ? null
                               : () => _unlockWithDevice(appState),
-                          child: const Text(
-                            'Использовать биометрию/пароль устройства',
+                          child: Text(
+                            context.tr(
+                              'Использовать биометрию/пароль устройства',
+                            ),
                           ),
                         ),
                       ],

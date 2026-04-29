@@ -92,6 +92,30 @@ class SettingsScreen extends StatelessWidget {
             child: Column(
               children: [
                 ListTile(
+                  leading: const Icon(Icons.flag_outlined),
+                  title: Text(isEn ? 'First steps' : 'Первые шаги'),
+                  subtitle: Text(
+                    isEn
+                        ? 'Short checklist after onboarding'
+                        : 'Короткий чек-лист после обучения',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.go('/settings/first-steps'),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.notifications_active_outlined),
+                  title: Text(isEn ? 'Notifications' : 'Уведомления'),
+                  subtitle: Text(
+                    isEn
+                        ? 'Reliability check and system settings'
+                        : 'Проверка надёжности и системные настройки',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.go('/settings/notifications'),
+                ),
+                const Divider(height: 1),
+                ListTile(
                   leading: const Icon(Icons.privacy_tip_outlined),
                   title: Text(isEn ? 'Privacy' : 'Конфиденциальность'),
                   subtitle: Text(

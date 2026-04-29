@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app_state.dart';
+import '../../l10n/app_strings.dart';
 
 class AppScaffold extends StatelessWidget {
   const AppScaffold({
@@ -73,11 +74,11 @@ class _WebTopNav extends StatelessWidget {
   final AppState appState;
 
   static const _items = <({int index, String label})>[
-    (index: 0, label: 'Home'),
-    (index: 1, label: 'Tasks'),
-    (index: 2, label: 'Calendar'),
-    (index: 3, label: 'Finance'),
-    (index: 4, label: 'Settings'),
+    (index: 0, label: 'Главная'),
+    (index: 1, label: 'Задачи'),
+    (index: 2, label: 'Календарь'),
+    (index: 3, label: 'Финансы'),
+    (index: 4, label: 'Настройки'),
   ];
 
   @override
@@ -114,7 +115,7 @@ class _WebTopNav extends StatelessWidget {
             if (!compact) ...[
               for (final it in _items) ...[
                 _WebNavItem(
-                  label: it.label,
+                  label: context.tr(it.label),
                   active: currentIndex == it.index,
                   onTap: () => onSelectIndex(it.index),
                 ),
@@ -125,7 +126,9 @@ class _WebTopNav extends StatelessWidget {
               IconButton(
                 tooltip: 'Menu',
                 onPressed: () async {
-                  final overlay = Overlay.of(context).context.findRenderObject();
+                  final overlay = Overlay.of(
+                    context,
+                  ).context.findRenderObject();
                   final box = context.findRenderObject() as RenderBox?;
                   if (overlay == null || box == null) return;
                   final pos = box.localToGlobal(Offset.zero);
@@ -141,7 +144,7 @@ class _WebTopNav extends StatelessWidget {
                       for (final it in _items)
                         PopupMenuItem<int>(
                           value: it.index,
-                          child: Text(it.label),
+                          child: Text(context.tr(it.label)),
                         ),
                     ],
                   );
@@ -159,7 +162,9 @@ class _WebTopNav extends StatelessWidget {
                 onPressed: () {
                   appState.setTheme(isDark ? ThemeMode.light : ThemeMode.dark);
                 },
-                icon: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
+                icon: Icon(
+                  isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                ),
               ),
             ),
             const SizedBox(width: 8),
@@ -231,7 +236,9 @@ class _IconGlass extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       child: Container(
         decoration: BoxDecoration(
-          color: scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.35 : 0.65),
+          color: scheme.surfaceContainerHighest.withValues(
+            alpha: isDark ? 0.35 : 0.65,
+          ),
           border: Border.all(
             color: scheme.outlineVariant.withValues(alpha: isDark ? 0.55 : 0.9),
           ),
@@ -265,7 +272,9 @@ class _BottomNav extends StatelessWidget {
               color: (isDark ? scheme.surfaceContainerHighest : scheme.surface)
                   .withValues(alpha: isDark ? 0.65 : 0.92),
               border: Border.all(
-                color: scheme.outlineVariant.withValues(alpha: isDark ? 0.55 : 0.9),
+                color: scheme.outlineVariant.withValues(
+                  alpha: isDark ? 0.55 : 0.9,
+                ),
               ),
             ),
             child: BottomNavigationBar(
@@ -277,26 +286,26 @@ class _BottomNav extends StatelessWidget {
               selectedItemColor: scheme.onSurface,
               unselectedItemColor: scheme.onSurface.withValues(alpha: 0.6),
               showUnselectedLabels: true,
-              items: const [
+              items: [
                 BottomNavigationBarItem(
-                  icon: Icon(Icons.home_outlined),
-                  label: 'Главная',
+                  icon: const Icon(Icons.home_outlined),
+                  label: context.tr('Главная'),
                 ),
                 BottomNavigationBarItem(
-                  icon: Icon(Icons.checklist_outlined),
-                  label: 'Задачи',
+                  icon: const Icon(Icons.checklist_outlined),
+                  label: context.tr('Задачи'),
                 ),
                 BottomNavigationBarItem(
-                  icon: Icon(Icons.calendar_month_outlined),
-                  label: 'Календарь',
+                  icon: const Icon(Icons.calendar_month_outlined),
+                  label: context.tr('Календарь'),
                 ),
                 BottomNavigationBarItem(
-                  icon: Icon(Icons.account_balance_wallet_outlined),
-                  label: 'Финансы',
+                  icon: const Icon(Icons.account_balance_wallet_outlined),
+                  label: context.tr('Финансы'),
                 ),
                 BottomNavigationBarItem(
-                  icon: Icon(Icons.settings_outlined),
-                  label: 'Настройки',
+                  icon: const Icon(Icons.settings_outlined),
+                  label: context.tr('Настройки'),
                 ),
               ],
             ),
@@ -306,4 +315,3 @@ class _BottomNav extends StatelessWidget {
     );
   }
 }
-

@@ -6,6 +6,7 @@ import 'dart:convert';
 import '../models/archived_task_item.dart';
 import '../models/task_item.dart';
 import '../models/calendar_event.dart';
+import '../models/finance_drafts.dart';
 import '../models/habit_item.dart';
 import '../models/salary_split.dart';
 import '../ui/screens/tasks/task_list_screen.dart';
@@ -23,6 +24,7 @@ class UserStorage {
   static const _kTasksDaily = 'tasks_daily_v1';
   static const _kTasksLong = 'tasks_long_v1';
   static const _kTasksArchive = 'tasks_archive_v1';
+  static const _kDailyTaskTemplates = 'daily_task_templates_v1';
   static const _kTasksDailyDate = 'tasks_daily_date_v1';
   static const _kTaskArchiveCleanupEnabled = 'task_archive_cleanup_enabled_v1';
   static const _kTaskArchiveCleanupDays = 'task_archive_cleanup_days_v1';
@@ -31,6 +33,8 @@ class UserStorage {
   static const _kSalarySplitSavedV3 = 'salary_split_saved_v3';
   static const _kSalarySplitLast = 'salary_split_last_v4';
   static const _kSalarySplitSaved = 'salary_split_saved_v4';
+  static const _kDepositCalculatorDraft = 'deposit_calculator_draft_v1';
+  static const _kSavingsPlanDraft = 'savings_plan_draft_v1';
   static const _kCalendarEvents = 'calendar_events_v1';
   static const _kHabits = 'habits_v1';
 
@@ -47,7 +51,7 @@ class UserStorage {
   static const _kBugLogJson = 'bug_log_json_v1';
   static const _kBugReportQueueJson = 'bug_report_queue_json_v1';
 
-  // Sensitive: PIN hash (if user enables app PIN).
+  // Sensitive: PIN hash and user content with tasks, calendar, habits, finance.
   static const _kPrivacyPinHash = 'privacy_pin_hash_v1';
 
   static Future<UserStorage> open() async {
@@ -109,6 +113,28 @@ class UserStorage {
   Future<void> saveTasks(TaskKind kind, List<TaskItem> tasks) async {
     final raw = jsonEncode(tasks.map((t) => t.toJson()).toList());
     await _writeSensitive(_tasksKey(kind), raw);
+  }
+
+  Future<List<String>> loadDailyTaskTemplates() async {
+    final raw = await _readSensitive(_kDailyTaskTemplates);
+    if (raw == null || raw.trim().isEmpty) return const [];
+    final decoded = jsonDecode(raw);
+    if (decoded is! List) return const [];
+    return decoded
+        .whereType<String>()
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+  }
+
+  Future<void> saveDailyTaskTemplates(List<String> templates) async {
+    final normalized = templates
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+    await _writeSensitive(_kDailyTaskTemplates, jsonEncode(normalized));
   }
 
   Future<List<ArchivedTaskItem>> loadArchivedTasks() async {
@@ -290,6 +316,36 @@ class UserStorage {
     );
   }
 
+  Future<DepositCalculatorDraft> loadDepositCalculatorDraft() async {
+    final raw = await _readSensitive(_kDepositCalculatorDraft);
+    if (raw == null || raw.trim().isEmpty) {
+      return DepositCalculatorDraft.empty;
+    }
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map) return DepositCalculatorDraft.empty;
+    return DepositCalculatorDraft.fromJson(
+      decoded.map((k, v) => MapEntry(k.toString(), v)),
+    );
+  }
+
+  Future<void> saveDepositCalculatorDraft(DepositCalculatorDraft draft) async {
+    await _writeSensitive(_kDepositCalculatorDraft, jsonEncode(draft.toJson()));
+  }
+
+  Future<SavingsPlanDraft> loadSavingsPlanDraft() async {
+    final raw = await _readSensitive(_kSavingsPlanDraft);
+    if (raw == null || raw.trim().isEmpty) return SavingsPlanDraft.empty;
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map) return SavingsPlanDraft.empty;
+    return SavingsPlanDraft.fromJson(
+      decoded.map((k, v) => MapEntry(k.toString(), v)),
+    );
+  }
+
+  Future<void> saveSavingsPlanDraft(SavingsPlanDraft draft) async {
+    await _writeSensitive(_kSavingsPlanDraft, jsonEncode(draft.toJson()));
+  }
+
   Future<List<CalendarEvent>> loadCalendarEvents() async {
     final raw = await _readSensitive(_kCalendarEvents);
     if (raw == null || raw.trim().isEmpty) return const [];
@@ -380,10 +436,13 @@ class UserStorage {
       _kTasksDaily,
       _kTasksLong,
       _kTasksArchive,
+      _kDailyTaskTemplates,
       _kSalarySplitLast,
       _kSalarySplitLastV3,
       _kSalarySplitSaved,
       _kSalarySplitSavedV3,
+      _kDepositCalculatorDraft,
+      _kSavingsPlanDraft,
       _kCalendarEvents,
       _kHabits,
     ];

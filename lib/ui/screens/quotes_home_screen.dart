@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../l10n/app_strings.dart';
+
 class QuotesHomeScreen extends StatefulWidget {
   const QuotesHomeScreen({super.key});
 
@@ -17,20 +19,36 @@ class _Quote {
 class _QuotesHomeScreenState extends State<QuotesHomeScreen> {
   static const _quotes = <_Quote>[
     _Quote(
-      text: 'Не экономьте то, что осталось после трат — тратьте то, что осталось после сбережений.',
+      text:
+          'Не экономьте то, что осталось после трат — тратьте то, что осталось после сбережений.',
       author: 'Уоррен Баффет',
     ),
     _Quote(
       text: 'Богат не тот, кто много имеет, а тот, кому мало нужно.',
       author: 'Эпикур',
     ),
-    _Quote(
-      text: 'Дисциплина важнее мотивации.',
-      author: 'Народная мудрость',
-    ),
+    _Quote(text: 'Дисциплина важнее мотивации.', author: 'Народная мудрость'),
     _Quote(
       text: 'Успех — это сумма небольших усилий, повторяемых изо дня в день.',
       author: 'Роберт Колльер',
+    ),
+  ];
+
+  static const _quotesEn = <_Quote>[
+    _Quote(
+      text:
+          'Do not save what is left after spending; spend what is left after saving.',
+      author: 'Warren Buffett',
+    ),
+    _Quote(
+      text:
+          'Wealth consists not in having great possessions, but in having few wants.',
+      author: 'Epictetus',
+    ),
+    _Quote(text: 'Discipline beats motivation.', author: 'Common wisdom'),
+    _Quote(
+      text: 'Success is the sum of small efforts, repeated day in and day out.',
+      author: 'Robert Collier',
     ),
   ];
 
@@ -50,7 +68,8 @@ class _QuotesHomeScreenState extends State<QuotesHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final q = _quotes[_i];
+    final quotes = context.strings.isEn ? _quotesEn : _quotes;
+    final q = quotes[_i % quotes.length];
     final authorLine = _authorLineForUi(q);
 
     return SafeArea(
@@ -95,11 +114,11 @@ class _QuotesHomeScreenState extends State<QuotesHomeScreen> {
                   const SizedBox(height: 12),
                   FilledButton(
                     onPressed: _next,
-                    child: const Text('Новая цитата'),
+                    child: Text(context.tr('Новая цитата')),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Совет: свайпните влево/вправо по карточке.',
+                    context.tr('Совет: свайпните влево/вправо по карточке.'),
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
@@ -112,4 +131,3 @@ class _QuotesHomeScreenState extends State<QuotesHomeScreen> {
     );
   }
 }
-

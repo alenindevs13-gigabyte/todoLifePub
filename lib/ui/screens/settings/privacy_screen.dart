@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
-import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:share_plus/share_plus.dart';
 
+import '../../../l10n/app_strings.dart';
 import '../../scope/app_state_scope.dart';
 import '../../../services/android_secure_screen.dart';
 import '../../../services/app_lock_service.dart';
+import '../../../services/bug_report_service.dart';
 import '../../../app_state.dart';
 import '../tasks/task_list_screen.dart';
+import 'settings_section_back_button.dart';
 
 enum _DocKind { privacy, terms, consent }
 
@@ -51,8 +52,10 @@ class PrivacyScreen extends StatelessWidget {
     if (!context.mounted) return;
     if (!ok) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Биометрия не подтверждена. Настройка не включена.'),
+        SnackBar(
+          content: Text(
+            context.tr('Биометрия не подтверждена. Настройка не включена.'),
+          ),
         ),
       );
       return;
@@ -63,8 +66,10 @@ class PrivacyScreen extends StatelessWidget {
     );
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Биометрия включена для разблокировки приложения'),
+      SnackBar(
+        content: Text(
+          context.tr('Биометрия включена для разблокировки приложения'),
+        ),
       ),
     );
   }
@@ -79,13 +84,14 @@ class PrivacyScreen extends StatelessWidget {
     final action = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(isEn ? 'Bug report' : 'Баг-репорт'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               isEn
-                  ? 'Describe what happened. You can attach a screenshot/photo. We will share a diagnostic report.'
+                  ? 'Describe what happened. You can attach a screenshot/photo. We will send a diagnostic report.'
                   : 'Опишите проблему. Можно приложить скриншот/фото. Мы сформируем отчёт.',
             ),
             const SizedBox(height: 12),
@@ -141,10 +147,6 @@ class PrivacyScreen extends StatelessWidget {
             onPressed: () => Navigator.of(context).pop('cancel'),
             child: Text(isEn ? 'Cancel' : 'Отмена'),
           ),
-          OutlinedButton(
-            onPressed: () => Navigator.of(context).pop('share'),
-            child: Text(isEn ? 'Share' : 'Поделиться'),
-          ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop('send'),
             child: Text(isEn ? 'Send' : 'Отправить'),
@@ -155,49 +157,58 @@ class PrivacyScreen extends StatelessWidget {
     final report = appState.buildBugReport(userMessage: ctrl.text);
     if (action == null || action == 'cancel') return;
 
-    if (action == 'share') {
-      if (picked != null) {
-        await Share.shareXFiles(
-          [picked!],
-          text: report,
-          subject: 'todoLife bug report',
-        );
-      } else {
-        await Share.share(report, subject: 'todoLife bug report');
-      }
-      return;
-    }
-
     // action == 'send'
-    final ok = await appState.sendBugReport(report);
+    final result = await appState.sendBugReportDetailed(report);
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(
         SnackBar(
           content: Text(
-            ok
-                ? (isEn ? 'Bug report sent' : 'Баг-репорт отправлен')
-                : (isEn
-                      ? 'No connection / endpoint not configured. Saved to queue.'
-                      : 'Нет соединения или сервер не настроен. Сохранено в очередь.'),
-          ),
-          action: SnackBarAction(
-            label: isEn ? 'Share' : 'Поделиться',
-            onPressed: () async {
-              if (picked != null) {
-                await Share.shareXFiles(
-                  [picked!],
-                  text: report,
-                  subject: 'todoLife bug report',
-                );
-              } else {
-                await Share.share(report, subject: 'todoLife bug report');
-              }
-            },
+            _bugReportSendMessage(
+              result.status,
+              isEn: isEn,
+              statusCode: result.statusCode,
+            ),
           ),
         ),
       );
+  }
+
+  String _bugReportSendMessage(
+    BugReportSendStatus status, {
+    required bool isEn,
+    int? statusCode,
+  }) {
+    switch (status) {
+      case BugReportSendStatus.sent:
+        return isEn ? 'Bug report sent' : 'Баг-репорт отправлен';
+      case BugReportSendStatus.endpointMissing:
+        return isEn
+            ? 'Bug report server is not configured. Start the app with BUGREPORT_ENDPOINT and BUGREPORT_API_KEY.'
+            : 'Сервер баг-репортов не настроен. Запустите приложение с BUGREPORT_ENDPOINT и BUGREPORT_API_KEY.';
+      case BugReportSendStatus.invalidEndpoint:
+        return isEn
+            ? 'Bug report endpoint is invalid. Check BUGREPORT_ENDPOINT.'
+            : 'Некорректный адрес сервера. Проверьте BUGREPORT_ENDPOINT.';
+      case BugReportSendStatus.unsupportedPlatform:
+        return isEn
+            ? 'Bug reports are not supported on this platform yet.'
+            : 'Баг-репорты пока не поддерживаются на этой платформе.';
+      case BugReportSendStatus.unauthorized:
+        return isEn
+            ? 'Bug report key was rejected. Check BUGREPORT_API_KEY.'
+            : 'Сервер не принял ключ баг-репортов. Проверьте BUGREPORT_API_KEY.';
+      case BugReportSendStatus.serverError:
+        final suffix = statusCode == null ? '' : ' ($statusCode)';
+        return isEn
+            ? 'Server did not accept the report$suffix. Saved to queue.'
+            : 'Сервер не принял отчёт$suffix. Сохранено в очередь.';
+      case BugReportSendStatus.networkError:
+        return isEn
+            ? 'No connection. Bug report saved to queue.'
+            : 'Нет соединения. Баг-репорт сохранён в очередь.';
+    }
   }
 
   @override
@@ -233,8 +244,11 @@ class PrivacyScreen extends StatelessWidget {
                 if (!context.mounted) return;
                 if (ok == true) {
                   final snack = SnackBar(
-                    content: const Text('PIN-код установлен'),
-                    action: SnackBarAction(label: 'Далее', onPressed: () {}),
+                    content: Text(context.tr('PIN-код установлен')),
+                    action: SnackBarAction(
+                      label: context.tr('Далее'),
+                      onPressed: () {},
+                    ),
                   );
                   ScaffoldMessenger.of(context)
                     ..clearSnackBars()
@@ -246,8 +260,8 @@ class PrivacyScreen extends StatelessWidget {
               const Divider(height: 1),
               ListTile(
                 leading: const Icon(Icons.refresh_outlined),
-                title: const Text('Создать новый PIN-код'),
-                subtitle: const Text('Потребуется ввести старый PIN'),
+                title: Text(context.tr('Создать новый PIN-код')),
+                subtitle: Text(context.tr('Потребуется ввести старый PIN')),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () async {
                   final ok = await Navigator.of(context).push<bool>(
@@ -261,8 +275,11 @@ class PrivacyScreen extends StatelessWidget {
                   if (!context.mounted) return;
                   if (ok == true) {
                     final snack = SnackBar(
-                      content: const Text('PIN-код обновлён'),
-                      action: SnackBarAction(label: 'Далее', onPressed: () {}),
+                      content: Text(context.tr('PIN-код обновлён')),
+                      action: SnackBarAction(
+                        label: context.tr('Далее'),
+                        onPressed: () {},
+                      ),
                     );
                     ScaffoldMessenger.of(context)
                       ..clearSnackBars()
@@ -289,17 +306,8 @@ class PrivacyScreen extends StatelessWidget {
       child: Scaffold(
         backgroundColor: bg,
         appBar: AppBar(
-          title: const Text('Конфиденциальность'),
-          actions: [
-            TextButton(
-              onPressed: () {
-                // This route is opened with go('/settings/privacy'), so always
-                // replace it with the settings tab instead of trying to pop.
-                context.go('/settings');
-              },
-              child: Text(isEn ? 'Close' : 'Закрыть'),
-            ),
-          ],
+          leading: const SettingsSectionBackButton(),
+          title: Text(context.tr('Конфиденциальность')),
         ),
         body: SafeArea(
           top: false,
@@ -423,8 +431,10 @@ class PrivacyScreen extends StatelessWidget {
                   children: [
                     SwitchListTile(
                       secondary: const Icon(Icons.lock_outline),
-                      title: const Text('Блокировка приложения'),
-                      subtitle: const Text('PIN при возврате в приложение'),
+                      title: Text(context.tr('Блокировка приложения')),
+                      subtitle: Text(
+                        context.tr('PIN при возврате в приложение'),
+                      ),
                       value: lock.enabled,
                       onChanged: (v) async {
                         if (v) {
@@ -490,7 +500,7 @@ class PrivacyScreen extends StatelessWidget {
                     const Divider(height: 1),
                     ListTile(
                       leading: const Icon(Icons.timer_outlined),
-                      title: const Text('Автоблокировка'),
+                      title: Text(context.tr('Автоблокировка')),
                       subtitle: Text(
                         lock.autoLockSeconds == 0
                             ? 'Сразу при уходе из приложения'
@@ -503,7 +513,9 @@ class PrivacyScreen extends StatelessWidget {
                             child: ListView(
                               shrinkWrap: true,
                               children: [
-                                const ListTile(title: Text('Автоблокировка')),
+                                ListTile(
+                                  title: Text(context.tr('Автоблокировка')),
+                                ),
                                 for (final s in const [0, 10, 30, 60, 300])
                                   RadioListTile<int>(
                                     value: s,
@@ -527,9 +539,9 @@ class PrivacyScreen extends StatelessWidget {
                     const Divider(height: 1),
                     SwitchListTile(
                       secondary: const Icon(Icons.screenshot_monitor_outlined),
-                      title: const Text('Запрет скриншотов (Android)'),
-                      subtitle: const Text(
-                        'Скрывает экран в скриншотах и записи',
+                      title: Text(context.tr('Запрет скриншотов (Android)')),
+                      subtitle: Text(
+                        context.tr('Скрывает экран в скриншотах и записи'),
                       ),
                       value: lock.preventScreenshots,
                       onChanged: (v) async {
@@ -568,28 +580,30 @@ class PrivacyScreen extends StatelessWidget {
                         Icons.delete_forever_outlined,
                         color: Theme.of(context).colorScheme.error,
                       ),
-                      title: const Text('Сбросить все данные'),
-                      subtitle: const Text(
-                        'Удалит задачи, календарь и финансы',
+                      title: Text(context.tr('Сбросить все данные')),
+                      subtitle: Text(
+                        context.tr('Удалит задачи, календарь и финансы'),
                       ),
                       onTap: () async {
                         final ok = await showDialog<bool>(
                           context: context,
                           builder: (context) => AlertDialog(
-                            title: const Text('Сбросить все данные?'),
-                            content: const Text(
-                              'Это действие нельзя отменить. Данные будут удалены с устройства.',
+                            title: Text(context.tr('Сбросить все данные?')),
+                            content: Text(
+                              context.tr(
+                                'Это действие нельзя отменить. Данные будут удалены с устройства.',
+                              ),
                             ),
                             actions: [
                               TextButton(
                                 onPressed: () =>
                                     Navigator.of(context).pop(false),
-                                child: const Text('Отмена'),
+                                child: Text(context.tr('Отмена')),
                               ),
                               FilledButton(
                                 onPressed: () =>
                                     Navigator.of(context).pop(true),
-                                child: const Text('Сбросить'),
+                                child: Text(context.tr('Сбросить')),
                               ),
                             ],
                           ),
@@ -598,7 +612,7 @@ class PrivacyScreen extends StatelessWidget {
                         await appState.wipeAllUserData();
                         if (!context.mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Данные удалены')),
+                          SnackBar(content: Text(context.tr('Данные удалены'))),
                         );
                       },
                     ),

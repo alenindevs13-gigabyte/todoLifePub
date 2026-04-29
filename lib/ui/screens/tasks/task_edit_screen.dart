@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../l10n/app_strings.dart';
 import '../../scope/app_state_scope.dart';
 import 'task_list_screen.dart';
 
@@ -19,6 +20,8 @@ class _TaskEditScreenState extends State<TaskEditScreen> {
   TextEditingController? _c;
   bool _initialized = false;
   DateTime? _deadline;
+  bool _repeatDaily = false;
+  bool _initialRepeatDaily = false;
   String _initialText = '';
   String? _initialDeadlineKey;
 
@@ -37,6 +40,8 @@ class _TaskEditScreenState extends State<TaskEditScreen> {
         : appState.findTask(widget.kind, widget.taskId!);
     _initialText = (existing?.text ?? '').trim();
     _c = TextEditingController(text: existing?.text ?? '');
+    _repeatDaily = existing?.repeatDaily ?? false;
+    _initialRepeatDaily = _repeatDaily;
     if (widget.kind == TaskKind.long && existing?.deadlineDateKey != null) {
       _deadline = DateTime.tryParse(existing!.deadlineDateKey!);
       _initialDeadlineKey = existing.deadlineDateKey;
@@ -59,7 +64,9 @@ class _TaskEditScreenState extends State<TaskEditScreen> {
         body: SafeArea(child: Center(child: CircularProgressIndicator())),
       );
     }
-    final title = widget.taskId == null ? 'Новая задача' : 'Редактирование задачи';
+    final title = widget.taskId == null
+        ? context.tr('Новая задача')
+        : context.tr('Редактирование задачи');
 
     Future<void> handleBack() async {
       String? deadlineKey;
@@ -69,21 +76,23 @@ class _TaskEditScreenState extends State<TaskEditScreen> {
             '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
       }
       final dirty =
-          c.text.trim() != _initialText || deadlineKey != _initialDeadlineKey;
+          c.text.trim() != _initialText ||
+          deadlineKey != _initialDeadlineKey ||
+          _repeatDaily != _initialRepeatDaily;
       if (dirty) {
         final ok = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('Изменения не сохранены'),
-            content: const Text('Выйти без сохранения?'),
+            title: Text(context.tr('Изменения не сохранены')),
+            content: Text(context.tr('Выйти без сохранения?')),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('Остаться'),
+                child: Text(context.tr('Остаться')),
               ),
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(true),
-                child: const Text('Выйти'),
+                child: Text(context.tr('Выйти')),
               ),
             ],
           ),
@@ -113,15 +122,15 @@ class _TaskEditScreenState extends State<TaskEditScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                widget.kind.label,
+                widget.kind.localizedLabel(context),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: c,
-                decoration: const InputDecoration(
-                  labelText: 'Текст задачи',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: context.tr('Текст задачи'),
+                  border: const OutlineInputBorder(),
                 ),
                 maxLines: 4,
               ),
@@ -133,7 +142,7 @@ class _TaskEditScreenState extends State<TaskEditScreen> {
                     final initial = _deadline ?? now;
                     final picked = await showDatePicker(
                       context: context,
-                      locale: const Locale('ru', 'RU'),
+                      locale: Locale(context.strings.isEn ? 'en' : 'ru'),
                       initialDate: initial,
                       firstDate: DateTime(now.year - 1),
                       lastDate: DateTime(now.year + 10),
@@ -144,15 +153,34 @@ class _TaskEditScreenState extends State<TaskEditScreen> {
                   icon: const Icon(Icons.event_outlined),
                   label: Text(
                     _deadline == null
-                        ? 'Добавить дедлайн'
-                        : 'Дедлайн: ${DateFormat('d MMMM yyyy', 'ru_RU').format(_deadline!)}',
+                        ? context.tr('Добавить дедлайн')
+                        : context.strings.deadline(
+                            DateFormat(
+                              'd MMMM yyyy',
+                              context.strings.isEn ? 'en_US' : 'ru_RU',
+                            ).format(_deadline!),
+                          ),
                   ),
                 ),
                 if (_deadline != null)
                   TextButton(
                     onPressed: () => setState(() => _deadline = null),
-                    child: const Text('Убрать дедлайн'),
+                    child: Text(context.tr('Убрать дедлайн')),
                   ),
+              ],
+              if (widget.kind == TaskKind.daily) ...[
+                const SizedBox(height: 12),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(context.tr('Повторять каждый день')),
+                  subtitle: Text(
+                    context.tr(
+                      'После выполнения задача завтра появится снова.',
+                    ),
+                  ),
+                  value: _repeatDaily,
+                  onChanged: (v) => setState(() => _repeatDaily = v),
+                ),
               ],
               const SizedBox(height: 12),
               FilledButton(
@@ -168,11 +196,12 @@ class _TaskEditScreenState extends State<TaskEditScreen> {
                     id: widget.taskId,
                     text: c.text,
                     deadlineDateKey: deadlineKey,
+                    repeatDaily: _repeatDaily,
                   );
                   if (!context.mounted) return;
                   context.go('/tasks?kind=${widget.kind.routeSegment}');
                 },
-                child: const Text('Сохранить'),
+                child: Text(context.tr('Сохранить')),
               ),
             ],
           ),
@@ -181,4 +210,3 @@ class _TaskEditScreenState extends State<TaskEditScreen> {
     );
   }
 }
-

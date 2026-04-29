@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../l10n/app_strings.dart';
 import 'deposit_calculator_screen.dart';
 import 'salary_split_screen.dart';
 import 'savings_plan_screen.dart';
@@ -38,10 +39,10 @@ class _FinanceRootScreenState extends State<FinanceRootScreen>
             controller: _tabController,
             isScrollable: true,
             tabAlignment: TabAlignment.start,
-            tabs: const [
-              Tab(text: 'Средства'),
-              Tab(text: 'Калькулятор вклада'),
-              Tab(text: 'План вкладов'),
+            tabs: [
+              Tab(text: context.tr('Средства')),
+              Tab(text: context.tr('Калькулятор вклада')),
+              Tab(text: context.tr('План вкладов')),
             ],
           ),
         ),
