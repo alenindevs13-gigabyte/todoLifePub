@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
@@ -75,13 +77,29 @@ class PrivacyScreen extends StatelessWidget {
     );
   }
 
+  Future<bool> _confirmPinForScreenshotToggle(
+    BuildContext context,
+    AppState appState,
+  ) async {
+    final hasPin = await _ensurePinForBiometrics(context, appState);
+    if (!context.mounted || !hasPin) return false;
+    return await Navigator.of(context).push<bool>(
+          MaterialPageRoute(
+            builder: (_) => AppStateScope(
+              notifier: appState,
+              child: const _PinFlowScreen(kind: _PinFlowKind.verify),
+            ),
+          ),
+        ) ??
+        false;
+  }
+
   Future<void> _sendBugReport(
     BuildContext context,
     AppState appState, {
     required bool isEn,
   }) async {
     final ctrl = TextEditingController();
-    XFile? picked;
     final action = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
@@ -116,7 +134,6 @@ class PrivacyScreen extends StatelessWidget {
                         maxWidth: 2200,
                         imageQuality: 92,
                       );
-                      picked = img;
                       if (context.mounted) {
                         ScaffoldMessenger.of(context)
                           ..clearSnackBars()
@@ -174,6 +191,218 @@ class PrivacyScreen extends StatelessWidget {
           ),
         ),
       );
+  }
+
+  Future<void> _contactSupport(
+    BuildContext context,
+    AppState appState, {
+    required bool isEn,
+  }) async {
+    final ctrl = TextEditingController();
+    XFile? picked;
+    String? pickedKind;
+    const maxAttachmentBytes = 6 * 1024 * 1024;
+    final action = await showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          scrollable: true,
+          title: Text(isEn ? 'Contact support' : 'Связаться с поддержкой'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                isEn
+                    ? 'Describe the problem or question. You can attach one photo or video file.'
+                    : 'Опишите проблему или вопрос. Можно приложить один фото- или видеофайл.',
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: ctrl,
+                minLines: 3,
+                maxLines: 8,
+                decoration: InputDecoration(
+                  labelText: isEn ? 'Message' : 'Сообщение',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final img = await ImagePicker().pickImage(
+                          source: ImageSource.gallery,
+                          maxWidth: 2200,
+                          imageQuality: 86,
+                        );
+                        if (img == null) return;
+                        setDialogState(() {
+                          picked = img;
+                          pickedKind = 'photo';
+                        });
+                      },
+                      icon: const Icon(Icons.photo_outlined),
+                      label: Text(isEn ? 'Photo' : 'Фото'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final video = await ImagePicker().pickVideo(
+                          source: ImageSource.gallery,
+                          maxDuration: const Duration(seconds: 30),
+                        );
+                        if (video == null) return;
+                        setDialogState(() {
+                          picked = video;
+                          pickedKind = 'video';
+                        });
+                      },
+                      icon: const Icon(Icons.videocam_outlined),
+                      label: Text(isEn ? 'Video' : 'Видео'),
+                    ),
+                  ),
+                ],
+              ),
+              if (picked != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  isEn
+                      ? 'Attached: ${picked!.name}'
+                      : 'Прикреплено: ${picked!.name}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+              const SizedBox(height: 8),
+              Text(
+                isEn
+                    ? 'Attachment limit: 6 MB.'
+                    : 'Ограничение вложения: 6 МБ.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop('cancel'),
+              child: Text(isEn ? 'Cancel' : 'Отмена'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop('send'),
+              child: Text(isEn ? 'Send' : 'Отправить'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (action == null || action == 'cancel') return;
+
+    final text = ctrl.text.trim();
+    if (text.isEmpty) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isEn ? 'Please describe the issue' : 'Опишите проблему',
+          ),
+        ),
+      );
+      return;
+    }
+
+    SupportAttachment? attachment;
+    if (picked != null) {
+      final bytes = await picked!.readAsBytes();
+      if (bytes.length > maxAttachmentBytes) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isEn ? 'Attachment is larger than 6 MB' : 'Вложение больше 6 МБ',
+            ),
+          ),
+        );
+        return;
+      }
+      attachment = SupportAttachment(
+        fileName: picked!.name,
+        mimeType: picked!.mimeType ?? _guessMimeType(picked!.name, pickedKind),
+        kind: pickedKind ?? 'file',
+        sizeBytes: bytes.length,
+        base64Data: base64Encode(bytes),
+      );
+    }
+
+    final result = await appState.sendSupportMessageDetailed(
+      SupportMessage(
+        message: text,
+        locale: isEn ? 'en' : 'ru',
+        attachment: attachment,
+      ),
+    );
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            _supportSendMessage(
+              result.status,
+              isEn: isEn,
+              statusCode: result.statusCode,
+            ),
+          ),
+        ),
+      );
+  }
+
+  String _supportSendMessage(
+    BugReportSendStatus status, {
+    required bool isEn,
+    int? statusCode,
+  }) {
+    switch (status) {
+      case BugReportSendStatus.sent:
+        return isEn
+            ? 'Message sent to support'
+            : 'Сообщение отправлено в поддержку';
+      case BugReportSendStatus.endpointMissing:
+        return isEn
+            ? 'Support server is not configured.'
+            : 'Сервер поддержки не настроен.';
+      case BugReportSendStatus.invalidEndpoint:
+        return isEn
+            ? 'Support endpoint is invalid.'
+            : 'Некорректный адрес сервера поддержки.';
+      case BugReportSendStatus.unsupportedPlatform:
+        return isEn
+            ? 'Support messages are not supported on this platform yet.'
+            : 'Сообщения в поддержку пока не поддерживаются на этой платформе.';
+      case BugReportSendStatus.unauthorized:
+        return isEn
+            ? 'Support key was rejected.'
+            : 'Сервер не принял ключ поддержки.';
+      case BugReportSendStatus.serverError:
+        final suffix = statusCode == null ? '' : ' ($statusCode)';
+        return isEn
+            ? 'Server did not accept the message$suffix. Saved to queue.'
+            : 'Сервер не принял сообщение$suffix. Сохранено в очередь.';
+      case BugReportSendStatus.networkError:
+        return isEn
+            ? 'No connection. Support message saved to queue.'
+            : 'Нет соединения. Сообщение в поддержку сохранено в очередь.';
+    }
+  }
+
+  String _guessMimeType(String fileName, String? kind) {
+    final lower = fileName.toLowerCase();
+    if (kind == 'video' || lower.endsWith('.mp4')) return 'video/mp4';
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.webp')) return 'image/webp';
+    return 'image/jpeg';
   }
 
   String _bugReportSendMessage(
@@ -316,67 +545,23 @@ class PrivacyScreen extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             children: [
               Card(
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: const Icon(Icons.description_outlined),
-                      title: Text(
-                        isEn ? 'Privacy Policy' : 'Политика конфиденциальности',
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => AppStateScope(
-                            notifier: appState,
-                            child: _DocScreen(
-                              kind: _DocKind.privacy,
-                              isEn: isEn,
-                            ),
-                          ),
-                        ),
+                child: ListTile(
+                  leading: const Icon(Icons.description_outlined),
+                  title: Text(context.tr('Документы конфиденциальности')),
+                  subtitle: Text(
+                    context.tr(
+                      'Политика, условия использования и согласие на обработку данных',
+                    ),
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => AppStateScope(
+                        notifier: appState,
+                        child: const PrivacyDocumentsScreen(),
                       ),
                     ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.gavel_outlined),
-                      title: Text(
-                        isEn ? 'Terms of Use' : 'Условия использования',
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => AppStateScope(
-                            notifier: appState,
-                            child: _DocScreen(kind: _DocKind.terms, isEn: isEn),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.fact_check_outlined),
-                      title: Text(
-                        isEn ? 'Consent (template)' : 'Согласие (шаблон)',
-                      ),
-                      subtitle: Text(
-                        isEn
-                            ? 'Needed for analytics/crash reports/ads'
-                            : 'Нужно при аналитике/крашах/рекламе',
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => AppStateScope(
-                            notifier: appState,
-                            child: _DocScreen(
-                              kind: _DocKind.consent,
-                              isEn: isEn,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -443,6 +628,20 @@ class PrivacyScreen extends StatelessWidget {
                       ),
                       onTap: () =>
                           _sendBugReport(context, appState, isEn: isEn),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.support_agent_outlined),
+                      title: Text(
+                        isEn ? 'Contact support' : 'Связаться с поддержкой',
+                      ),
+                      subtitle: Text(
+                        isEn
+                            ? 'Message with optional photo or video'
+                            : 'Сообщение с фото или видео при необходимости',
+                      ),
+                      onTap: () =>
+                          _contactSupport(context, appState, isEn: isEn),
                     ),
                   ],
                 ),
@@ -524,10 +723,9 @@ class PrivacyScreen extends StatelessWidget {
                       leading: const Icon(Icons.timer_outlined),
                       title: Text(context.tr('Автоблокировка')),
                       subtitle: Text(
-                        lock.autoLockSeconds == 0
-                            ? 'Сразу при уходе из приложения'
-                            : 'Через ${lock.autoLockSeconds} сек.',
+                        _formatAutoLockDelay(lock.autoLockSeconds, isEn: isEn),
                       ),
+                      trailing: const Icon(Icons.chevron_right),
                       onTap: () async {
                         final selected = await showModalBottomSheet<int>(
                           context: context,
@@ -538,13 +736,29 @@ class PrivacyScreen extends StatelessWidget {
                                 ListTile(
                                   title: Text(context.tr('Автоблокировка')),
                                 ),
-                                for (final s in const [0, 10, 30, 60, 300])
-                                  RadioListTile<int>(
-                                    value: s,
-                                    groupValue: lock.autoLockSeconds,
-                                    title: Text(s == 0 ? 'Сразу' : '$s секунд'),
-                                    onChanged: (v) =>
-                                        Navigator.of(context).pop(v),
+                                for (final s in const [
+                                  0,
+                                  30,
+                                  60,
+                                  90,
+                                  120,
+                                  150,
+                                  180,
+                                  210,
+                                  240,
+                                  270,
+                                  300,
+                                ])
+                                  ListTile(
+                                    leading: Icon(
+                                      s == lock.autoLockSeconds
+                                          ? Icons.radio_button_checked
+                                          : Icons.radio_button_unchecked,
+                                    ),
+                                    title: Text(
+                                      _formatAutoLockDelay(s, isEn: isEn),
+                                    ),
+                                    onTap: () => Navigator.of(context).pop(s),
                                   ),
                               ],
                             ),
@@ -561,12 +775,17 @@ class PrivacyScreen extends StatelessWidget {
                     const Divider(height: 1),
                     SwitchListTile(
                       secondary: const Icon(Icons.screenshot_monitor_outlined),
-                      title: Text(context.tr('Запрет скриншотов (Android)')),
+                      title: Text(context.tr('Запрет скриншотов')),
                       subtitle: Text(
                         context.tr('Скрывает экран в скриншотах и записи'),
                       ),
                       value: lock.preventScreenshots,
                       onChanged: (v) async {
+                        final confirmed = await _confirmPinForScreenshotToggle(
+                          context,
+                          appState,
+                        );
+                        if (!context.mounted || !confirmed) return;
                         await appState.updateLockSettings(
                           lock.copyWith(preventScreenshots: v),
                         );
@@ -656,7 +875,30 @@ class PrivacyScreen extends StatelessWidget {
   }
 }
 
-enum _PinFlowKind { create, change }
+enum _PinFlowKind { create, change, verify }
+
+String _formatAutoLockDelay(int seconds, {required bool isEn}) {
+  if (seconds <= 0) {
+    return isEn
+        ? 'Immediately after leaving the app'
+        : 'Сразу при уходе из приложения';
+  }
+  final minutes = seconds ~/ 60;
+  final restSeconds = seconds % 60;
+  if (minutes == 0) {
+    return isEn ? '$restSeconds seconds' : '$restSeconds секунд';
+  }
+  if (restSeconds == 0) {
+    if (isEn) return 'After $minutes ${minutes == 1 ? 'minute' : 'minutes'}';
+    return minutes == 1 ? 'Через 1 минуту' : 'Через $minutes минуты';
+  }
+  if (isEn) {
+    final minuteText = '$minutes ${minutes == 1 ? 'minute' : 'minutes'}';
+    return 'After $minuteText $restSeconds seconds';
+  }
+  final minuteText = minutes == 1 ? '1 минута' : '$minutes минуты';
+  return 'Через $minuteText $restSeconds секунд';
+}
 
 class _PinFlowScreen extends StatefulWidget {
   const _PinFlowScreen({required this.kind});
@@ -686,6 +928,28 @@ class _PinFlowScreenState extends State<_PinFlowScreen> {
     final oldPin = _old.text.trim();
     final a = _pin1.text.trim();
     final b = _pin2.text.trim();
+
+    if (widget.kind == _PinFlowKind.verify) {
+      if (oldPin.length < 4) {
+        setState(() => _error = 'Введите PIN');
+        return;
+      }
+      setState(() {
+        _busy = true;
+        _error = null;
+      });
+      final ok = await appState.verifyAppPin(oldPin);
+      if (!mounted) return;
+      if (ok) {
+        Navigator.of(context).pop(true);
+      } else {
+        setState(() {
+          _busy = false;
+          _error = 'Неверный PIN';
+        });
+      }
+      return;
+    }
 
     if (widget.kind == _PinFlowKind.change) {
       if (oldPin.length < 4) {
@@ -727,56 +991,136 @@ class _PinFlowScreenState extends State<_PinFlowScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final title = widget.kind == _PinFlowKind.create
-        ? 'Создать PIN-код'
-        : 'Новый PIN-код';
+    final title = switch (widget.kind) {
+      _PinFlowKind.create => 'Создать PIN-код',
+      _PinFlowKind.change => 'Новый PIN-код',
+      _PinFlowKind.verify => 'Введите PIN-код',
+    };
     return SafeArea(
       child: Scaffold(
         appBar: AppBar(title: Text(title)),
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            if (widget.kind == _PinFlowKind.change) ...[
+            if (widget.kind == _PinFlowKind.change ||
+                widget.kind == _PinFlowKind.verify) ...[
               TextField(
                 controller: _old,
                 keyboardType: TextInputType.number,
                 obscureText: true,
                 decoration: InputDecoration(
-                  labelText: 'Старый PIN',
+                  labelText: widget.kind == _PinFlowKind.verify
+                      ? 'PIN-код'
+                      : 'Старый PIN',
                   border: const OutlineInputBorder(),
                   errorText: _error,
                 ),
               ),
               const SizedBox(height: 12),
             ],
-            TextField(
-              controller: _pin1,
-              keyboardType: TextInputType.number,
-              obscureText: true,
-              decoration: InputDecoration(
-                labelText: 'Новый PIN',
-                border: const OutlineInputBorder(),
-                errorText: widget.kind == _PinFlowKind.create ? _error : null,
+            if (widget.kind != _PinFlowKind.verify) ...[
+              TextField(
+                controller: _pin1,
+                keyboardType: TextInputType.number,
+                obscureText: true,
+                decoration: InputDecoration(
+                  labelText: 'Новый PIN',
+                  border: const OutlineInputBorder(),
+                  errorText: widget.kind == _PinFlowKind.create ? _error : null,
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _pin2,
-              keyboardType: TextInputType.number,
-              obscureText: true,
-              decoration: InputDecoration(
-                labelText: 'Повторите новый PIN',
-                border: const OutlineInputBorder(),
-                errorText: widget.kind == _PinFlowKind.create ? null : _error,
+              const SizedBox(height: 12),
+              TextField(
+                controller: _pin2,
+                keyboardType: TextInputType.number,
+                obscureText: true,
+                decoration: InputDecoration(
+                  labelText: 'Повторите новый PIN',
+                  border: const OutlineInputBorder(),
+                  errorText: widget.kind == _PinFlowKind.create ? null : _error,
+                ),
               ),
-            ),
+            ],
             const SizedBox(height: 12),
             FilledButton(
               onPressed: _busy ? null : _submit,
-              child: Text(
-                widget.kind == _PinFlowKind.create
-                    ? 'Установить PIN'
-                    : 'Установить новый PIN',
+              child: Text(switch (widget.kind) {
+                _PinFlowKind.create => 'Установить PIN',
+                _PinFlowKind.change => 'Установить новый PIN',
+                _PinFlowKind.verify => 'Подтвердить',
+              }),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class PrivacyDocumentsScreen extends StatelessWidget {
+  const PrivacyDocumentsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final appState = AppStateScope.of(context);
+    final isEn = appState.locale.languageCode == 'en';
+
+    return SafeArea(
+      child: Scaffold(
+        appBar: AppBar(title: Text(context.tr('Документы конфиденциальности'))),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.description_outlined),
+                    title: Text(
+                      isEn ? 'Privacy Policy' : 'Политика конфиденциальности',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            _DocScreen(kind: _DocKind.privacy, isEn: isEn),
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.gavel_outlined),
+                    title: Text(
+                      isEn ? 'Terms of Use' : 'Условия использования',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            _DocScreen(kind: _DocKind.terms, isEn: isEn),
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.fact_check_outlined),
+                    title: Text(
+                      isEn ? 'Consent (template)' : 'Согласие (шаблон)',
+                    ),
+                    subtitle: Text(
+                      isEn
+                          ? 'Needed for analytics/crash reports/ads'
+                          : 'Нужно при аналитике/крашах/рекламе',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            _DocScreen(kind: _DocKind.consent, isEn: isEn),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

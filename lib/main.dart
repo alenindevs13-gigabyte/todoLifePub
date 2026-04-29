@@ -69,6 +69,7 @@ class MyApp extends StatefulWidget {
 class _MyAppState extends State<MyApp> {
   late final AppRouter _appRouter = AppRouter(widget.appState);
   bool _firstStepsPromptShowing = false;
+  bool _firstStepCompletionSnackQueued = false;
   bool _crashApologySnackQueued = false;
   AppLifecycleState? _lifecycle;
   late final _LifecycleObserver _observer = _LifecycleObserver(
@@ -141,6 +142,18 @@ class _MyAppState extends State<MyApp> {
                 _showFirstStepsOffer();
               });
             }
+            final completedFirstStep =
+                widget.appState.recentlyCompletedFirstStep;
+            if (completedFirstStep != null &&
+                !_firstStepCompletionSnackQueued &&
+                !showOnboarding &&
+                !locked &&
+                !shouldObscure) {
+              _firstStepCompletionSnackQueued = true;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                _showFirstStepCompletedAndReturn(completedFirstStep);
+              });
+            }
             if (!widget.appState.crashApologySnackPending) {
               _crashApologySnackQueued = false;
             }
@@ -165,7 +178,7 @@ class _MyAppState extends State<MyApp> {
             }
             return Stack(
               children: [
-                if (child != null) child,
+                ?child,
                 if (shouldObscure)
                   const Positioned.fill(child: ColoredBox(color: Colors.black)),
                 if (showOnboarding)
@@ -202,14 +215,16 @@ class _MyAppState extends State<MyApp> {
       _firstStepsPromptShowing = false;
       return;
     }
+    final laterMessage = context.tr(
+      'Быстрый старт можно пройти позже: Настройки → Первые шаги.',
+    );
     final accepted = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(context.tr('Пройти быстрый старт?')),
         content: Text(
-          context.tr(
-            'Короткое обучение поможет пройти основные разделы todoLife.',
-          ),
+          '${context.tr('Короткое обучение поможет пройти основные разделы todoLife.')}\n\n'
+          '${context.tr('Можно отказаться и изучать приложение самостоятельно. Вернуться можно позже: Настройки → Первые шаги.')}',
         ),
         actions: [
           TextButton(
@@ -233,18 +248,65 @@ class _MyAppState extends State<MyApp> {
     }
     await widget.appState.dismissFirstStepsOffer();
     if (!mounted) return;
+    _showFirstStepsLaterSnack(laterMessage);
+  }
+
+  void _showFirstStepsLaterSnack(String message) {
+    final snackContext = _appRouter.rootNavigatorKey.currentContext;
+    if (snackContext == null) return;
+    final messenger = ScaffoldMessenger.maybeOf(snackContext);
+    messenger
+      ?..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _showFirstStepCompletedAndReturn(FirstStepDefinition step) {
+    if (!mounted) return;
+    widget.appState.clearRecentlyCompletedFirstStep();
+    final allStepsCompleted = widget.appState.firstStepsCompleted;
+    final context = _appRouter.rootNavigatorKey.currentContext;
+    if (context == null) {
+      _firstStepCompletionSnackQueued = false;
+      return;
+    }
     final messenger = ScaffoldMessenger.maybeOf(context);
     messenger
       ?..clearSnackBars()
       ..showSnackBar(
         SnackBar(
           content: Text(
-            context.tr(
-              'Быстрый старт можно пройти позже: Настройки → Первые шаги.',
-            ),
+            '${context.tr('Задача выполнена')}: ${context.tr(step.titleKey)}',
           ),
+          duration: const Duration(seconds: 3),
         ),
       );
+    _appRouter.router.go('/settings/first-steps');
+    if (allStepsCompleted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _showFirstStepsCompletedDialog();
+      });
+    }
+    _firstStepCompletionSnackQueued = false;
+  }
+
+  void _showFirstStepsCompletedDialog() {
+    if (!mounted) return;
+    final context = _appRouter.rootNavigatorKey.currentContext;
+    if (context == null) return;
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.verified_outlined),
+        title: Text(dialogContext.tr('Быстрый старт пройден')),
+        content: Text(dialogContext.tr('Приятного использования приложения.')),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(dialogContext.tr('Отлично')),
+          ),
+        ],
+      ),
+    );
   }
 }
 

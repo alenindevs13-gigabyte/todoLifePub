@@ -9,13 +9,13 @@ enum _PickerMode { hours, minutes }
 /// A "reference-like" 12-hour time picker with:
 /// - numeric inputs for hour/minute
 /// - AM/PM toggle
-/// - tappable clockface (hours / 5‑minute steps) in the active mode; mode follows focused field
+/// - tappable clockface (hours / 1-minute steps) in the active mode; mode follows focused field
 /// - hand with arrowhead follows the values from inputs and taps
 class RealisticTimePickerDialog extends StatefulWidget {
   const RealisticTimePickerDialog({
     super.key,
     required this.initial,
-    this.minuteStep = 5,
+    this.minuteStep = 1,
   });
 
   final TimeOfDay initial;
@@ -24,7 +24,7 @@ class RealisticTimePickerDialog extends StatefulWidget {
   static Future<TimeOfDay?> show(
     BuildContext context, {
     required TimeOfDay initial,
-    int minuteStep = 5,
+    int minuteStep = 1,
   }) {
     return showDialog<TimeOfDay>(
       context: context,
@@ -133,7 +133,6 @@ class _RealisticTimePickerDialogState extends State<RealisticTimePickerDialog> {
         _hour12 = v.clamp(1, 12);
         _hCtrl.text = _pad2(_hour12);
         _hCtrl.selection = TextSelection.collapsed(offset: _hCtrl.text.length);
-        _mFocus.requestFocus();
       } else {
         _minute = v.clamp(0, 59);
         _minute = _roundToStep(_minute, widget.minuteStep);
@@ -161,126 +160,128 @@ class _RealisticTimePickerDialogState extends State<RealisticTimePickerDialog> {
       insetPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 380),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  IconButton(
-                    onPressed: _cancel,
-                    icon: const Icon(Icons.arrow_back),
-                  ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      context.tr('Выберите время'),
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    IconButton(
+                      onPressed: _cancel,
+                      icon: const Icon(Icons.arrow_back),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        context.tr('Выберите время'),
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  _TimeBox(
-                    selected: hourSelected,
-                    child: TextField(
-                      controller: _hCtrl,
-                      focusNode: _hFocus,
-                      keyboardType: TextInputType.number,
-                      maxLength: 2,
-                      textAlign: TextAlign.center,
-                      style: t.textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: onSurface,
-                      ),
-                      decoration: const InputDecoration(
-                        counterText: '',
-                        border: InputBorder.none,
-                      ),
-                      onChanged: _onHourTextChanged,
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: Text(
-                      ':',
-                      style: t.textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: onSurface.withValues(alpha: 0.8),
-                      ),
-                    ),
-                  ),
-                  _TimeBox(
-                    selected: minuteSelected,
-                    child: TextField(
-                      controller: _mCtrl,
-                      focusNode: _mFocus,
-                      keyboardType: TextInputType.number,
-                      maxLength: 2,
-                      textAlign: TextAlign.center,
-                      style: t.textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: onSurface,
-                      ),
-                      decoration: const InputDecoration(
-                        counterText: '',
-                        border: InputBorder.none,
-                      ),
-                      onChanged: _onMinuteTextChanged,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  _AmPmToggle(
-                    isPm: _isPm,
-                    onChanged: (v) => setState(() => _isPm = v),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                previewText,
-                style: t.textTheme.bodySmall?.copyWith(
-                  letterSpacing: 2.0,
-                  color: onSurface.withValues(alpha: 0.55),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 12),
-              AspectRatio(
-                aspectRatio: 1,
-                child: _ClockFace(
-                  mode: _mode,
-                  hour12: _hour12,
-                  minute: _roundToStep(_minute, widget.minuteStep),
-                  minuteStep: widget.minuteStep,
-                  primary: primary,
-                  onSurface: onSurface,
-                  surface: surface,
-                  onSelect: _onClockValueSelected,
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    _TimeBox(
+                      selected: hourSelected,
+                      child: TextField(
+                        controller: _hCtrl,
+                        focusNode: _hFocus,
+                        keyboardType: TextInputType.number,
+                        maxLength: 2,
+                        textAlign: TextAlign.center,
+                        style: t.textTheme.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: onSurface,
+                        ),
+                        decoration: const InputDecoration(
+                          counterText: '',
+                          border: InputBorder.none,
+                        ),
+                        onChanged: _onHourTextChanged,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Text(
+                        ':',
+                        style: t.textTheme.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: onSurface.withValues(alpha: 0.8),
+                        ),
+                      ),
+                    ),
+                    _TimeBox(
+                      selected: minuteSelected,
+                      child: TextField(
+                        controller: _mCtrl,
+                        focusNode: _mFocus,
+                        keyboardType: TextInputType.number,
+                        maxLength: 2,
+                        textAlign: TextAlign.center,
+                        style: t.textTheme.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: onSurface,
+                        ),
+                        decoration: const InputDecoration(
+                          counterText: '',
+                          border: InputBorder.none,
+                        ),
+                        onChanged: _onMinuteTextChanged,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    _AmPmToggle(
+                      isPm: _isPm,
+                      onChanged: (v) => setState(() => _isPm = v),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: _cancel,
-                    child: Text(context.tr('Отмена')),
+                const SizedBox(height: 12),
+                Text(
+                  previewText,
+                  style: t.textTheme.bodySmall?.copyWith(
+                    letterSpacing: 2.0,
+                    color: onSurface.withValues(alpha: 0.55),
                   ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: _accept,
-                    child: Text(context.tr('ОК')),
+                ),
+                const SizedBox(height: 12),
+                AspectRatio(
+                  aspectRatio: 1,
+                  child: _ClockFace(
+                    mode: _mode,
+                    hour12: _hour12,
+                    minute: _minute,
+                    minuteStep: widget.minuteStep,
+                    primary: primary,
+                    onSurface: onSurface,
+                    surface: surface,
+                    onSelect: _onClockValueSelected,
                   ),
-                ],
-              ),
-            ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: _cancel,
+                      child: Text(context.tr('Отмена')),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      onPressed: _accept,
+                      child: Text(context.tr('ОК')),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -407,7 +408,7 @@ class _ClockFace extends StatelessWidget {
   final ValueChanged<int> onSelect;
 
   List<int> _minuteMarks() {
-    final step = minuteStep <= 0 ? 5 : minuteStep;
+    final step = minuteStep <= 0 ? 1 : minuteStep;
     final list = <int>[];
     for (int m = 0; m < 60; m += step) {
       list.add(m);
@@ -455,6 +456,7 @@ class _ClockFace extends StatelessWidget {
             }
           },
           child: CustomPaint(
+            key: const ValueKey('realistic-time-picker-clock-face'),
             painter: _ClockPainter(
               mode: mode,
               hour12: hour12,
@@ -516,10 +518,11 @@ class _ClockPainter extends CustomPainter {
     if (mode == _PickerMode.hours) {
       labels = List.generate(12, (i) => '${i == 0 ? 12 : i}');
     } else {
-      final step = minuteStep <= 0 ? 5 : minuteStep;
+      final step = minuteStep <= 0 ? 1 : minuteStep;
+      final labelStep = step == 1 ? 5 : step;
       labels = List.generate(
-        60 ~/ step,
-        (i) => (i * step).toString().padLeft(2, '0'),
+        60 ~/ labelStep,
+        (i) => (i * labelStep).toString().padLeft(2, '0'),
       );
     }
 
@@ -550,7 +553,7 @@ class _ClockPainter extends CustomPainter {
 
     // Hand: shaft + filled arrowhead at the tip
     final angle = mode == _PickerMode.hours
-        ? ((hour12 % 12) + (minute / 60.0)) * (math.pi * 2 / 12) - math.pi / 2
+        ? (hour12 % 12) * (math.pi * 2 / 12) - math.pi / 2
         : (minute / 60.0) * (math.pi * 2) - math.pi / 2;
 
     final ux = math.cos(angle);

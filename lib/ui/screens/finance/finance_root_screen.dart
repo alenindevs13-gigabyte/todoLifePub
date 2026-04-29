@@ -41,7 +41,7 @@ class _FinanceRootScreenState extends State<FinanceRootScreen>
       return FinancePrivacyIntroCard(
         acceptLabel: context.tr('Понятно, открыть финансы'),
         onAccepted: appState.dismissFinancePrivacyIntro,
-        onDetails: () => context.push('/settings/privacy'),
+        onDetails: () => context.push('/settings/privacy/documents'),
       );
     }
     if (!_financeStepMarked &&

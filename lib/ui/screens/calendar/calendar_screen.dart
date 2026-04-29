@@ -652,7 +652,7 @@ class _CalendarEventEditScreenState extends State<CalendarEventEditScreen> {
     return RealisticTimePickerDialog.show(
       context,
       initial: init,
-      minuteStep: 5,
+      minuteStep: 1,
     );
   }
 

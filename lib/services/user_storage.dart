@@ -26,6 +26,7 @@ class UserStorage {
   static const _kFirstStepsCompletedJson = 'first_steps_completed_json_v1';
   static const _kFirstStepsCompletionNotified =
       'first_steps_completion_notified_v1';
+  static const _kHabitHomeHintShown = 'habit_home_hint_shown_v1';
   static const _kTasksDaily = 'tasks_daily_v1';
   static const _kTasksLong = 'tasks_long_v1';
   static const _kTasksArchive = 'tasks_archive_v1';
@@ -55,6 +56,7 @@ class UserStorage {
   static const _kAnalyticsCountersJson = 'analytics_counters_json_v1';
   static const _kBugLogJson = 'bug_log_json_v1';
   static const _kBugReportQueueJson = 'bug_report_queue_json_v1';
+  static const _kSupportMessageQueueJson = 'support_message_queue_json_v1';
   static const _kCrashApologyPending = 'crash_apology_pending_v1';
   static const _kAutoCrashReportLastMs = 'auto_crash_report_last_ms_v1';
 
@@ -135,6 +137,10 @@ class UserStorage {
       _p.getBool(_kFirstStepsCompletionNotified) ?? false;
   Future<void> saveFirstStepsCompletionNotified(bool v) =>
       _p.setBool(_kFirstStepsCompletionNotified, v);
+
+  bool loadHabitHomeHintShown() => _p.getBool(_kHabitHomeHintShown) ?? false;
+  Future<void> saveHabitHomeHintShown(bool v) =>
+      _p.setBool(_kHabitHomeHintShown, v);
 
   Future<List<TaskItem>> loadTasks(TaskKind kind) async {
     final key = _tasksKey(kind);
@@ -245,7 +251,7 @@ class UserStorage {
   Future<void> savePrivacyLockEnabled(bool v) =>
       _p.setBool(_kPrivacyLockEnabled, v);
 
-  int loadPrivacyAutoLockSeconds() => _p.getInt(_kPrivacyAutoLockSeconds) ?? 0;
+  int loadPrivacyAutoLockSeconds() => _p.getInt(_kPrivacyAutoLockSeconds) ?? 60;
   Future<void> savePrivacyAutoLockSeconds(int v) =>
       _p.setInt(_kPrivacyAutoLockSeconds, v);
 
@@ -282,6 +288,10 @@ class UserStorage {
   String? loadBugReportQueueJson() => _p.getString(_kBugReportQueueJson);
   Future<void> saveBugReportQueueJson(String raw) =>
       _p.setString(_kBugReportQueueJson, raw);
+  String? loadSupportMessageQueueJson() =>
+      _p.getString(_kSupportMessageQueueJson);
+  Future<void> saveSupportMessageQueueJson(String raw) =>
+      _p.setString(_kSupportMessageQueueJson, raw);
 
   bool loadCrashApologyPending() => _p.getBool(_kCrashApologyPending) ?? false;
   Future<void> saveCrashApologyPending(bool v) =>

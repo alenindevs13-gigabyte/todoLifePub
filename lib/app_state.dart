@@ -68,8 +68,12 @@ class AppState extends ChangeNotifier {
   List<CalendarEvent> _calendarEvents = const [];
   List<HabitItem> _habits = const [];
   Set<String> _completedFirstStepIds = const {};
+  String? _activeFirstStepId;
+  FirstStepDefinition? _recentlyCompletedFirstStep;
   bool _firstStepsOfferHandled = false;
   bool _firstStepsCompletionNotified = false;
+  bool _habitHomeHintShown = false;
+  bool _pendingHabitHomeHint = false;
   SalarySplitDraft _salarySplitDraft = const SalarySplitDraft(
     salary: 0,
     percents: {},
@@ -83,7 +87,7 @@ class AppState extends ChangeNotifier {
 
   AppLockSettings _lockSettings = const AppLockSettings(
     enabled: false,
-    autoLockSeconds: 0,
+    autoLockSeconds: 60,
     preventScreenshots: false,
     biometricEnabled: false,
   );
@@ -221,6 +225,7 @@ class AppState extends ChangeNotifier {
   List<HabitItem> get hiddenHomeHabits => _habits
       .where((h) => h.hiddenOnHome && h.daysCount(DateTime.now()) > 0)
       .toList(growable: false);
+  bool get shouldShowHabitHomeHint => _pendingHabitHomeHint;
 
   static const firstStepDailyTask = 'daily_task';
   static const firstStepCalendarEvent = 'calendar_event';
@@ -270,6 +275,8 @@ class AppState extends ChangeNotifier {
       .toList(growable: false);
 
   bool get firstStepsCompleted => pendingFirstSteps.isEmpty;
+  FirstStepDefinition? get recentlyCompletedFirstStep =>
+      _recentlyCompletedFirstStep;
 
   bool get shouldOfferFirstSteps =>
       !_showPrivacyOnboarding &&
@@ -287,6 +294,7 @@ class AppState extends ChangeNotifier {
     _firstStepsOfferHandled = _storage.loadFirstStepsOfferHandled();
     _completedFirstStepIds = _storage.loadCompletedFirstSteps();
     _firstStepsCompletionNotified = _storage.loadFirstStepsCompletionNotified();
+    _habitHomeHintShown = _storage.loadHabitHomeHintShown();
     _analytics.setEnabled(_consentAnalytics);
     await _initAnalyticsCountersAndMaybeSendDaily();
     _lockSettings = _appLock.loadSettings();
@@ -303,7 +311,9 @@ class AppState extends ChangeNotifier {
     _habits = await _storage.loadHabits();
     await ensureDailyTasksFresh();
     await _maybeShowDailySummaryOnFirstOpen();
-    // Flush queued bug reports while online (await so follow-up apology matches order).
+    // Flush queued support/bug reports while online.
+    await flushSupportMessagesQueue();
+    // Await bug reports so follow-up apology matches order.
     await flushBugReportsQueue();
     _salarySplitDraft = await _storage.loadSalarySplitDraft();
     _savedSalarySplits = await _storage.loadSavedSalarySplits();
@@ -491,8 +501,21 @@ class AppState extends ChangeNotifier {
     return result;
   }
 
+  Future<BugReportSendResult> sendSupportMessageDetailed(
+    SupportMessage support,
+  ) async {
+    final result = await _bugReports.sendSupportNowDetailed(support);
+    if (result.sent) return result;
+    if (result.shouldQueue) {
+      await _bugReports.enqueueSupportMessage(support);
+    }
+    return result;
+  }
+
   /// Attempts to send all queued bug reports.
   Future<int> flushBugReportsQueue() => _bugReports.flush();
+
+  Future<int> flushSupportMessagesQueue() => _bugReports.flushSupport();
 
   String buildBugReport({String? userMessage}) {
     final buf = StringBuffer();
@@ -547,9 +570,29 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void startFirstStepTraining(String id) {
+    if (!pendingFirstSteps.any((step) => step.id == id)) return;
+    _activeFirstStepId = id;
+  }
+
+  void clearRecentlyCompletedFirstStep() {
+    if (_recentlyCompletedFirstStep == null) return;
+    _recentlyCompletedFirstStep = null;
+    notifyListeners();
+  }
+
+  Future<void> dismissHabitHomeHint() async {
+    _pendingHabitHomeHint = false;
+    _habitHomeHintShown = true;
+    await _storage.saveHabitHomeHintShown(true);
+    notifyListeners();
+  }
+
   Future<void> resetFirstStepsTraining() async {
     _firstStepsOfferHandled = false;
     _completedFirstStepIds = <String>{};
+    _activeFirstStepId = null;
+    _recentlyCompletedFirstStep = null;
     _firstStepsCompletionNotified = false;
     await _storage.saveFirstStepsOfferHandled(false);
     await _storage.saveCompletedFirstSteps(_completedFirstStepIds);
@@ -558,9 +601,20 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> markFirstStepComplete(String id) async {
-    if (!firstStepDefinitions.any((step) => step.id == id)) return;
+    FirstStepDefinition? definition;
+    for (final step in firstStepDefinitions) {
+      if (step.id == id) {
+        definition = step;
+        break;
+      }
+    }
+    if (definition == null) return;
     if (_completedFirstStepIds.contains(id)) return;
     _completedFirstStepIds = {..._completedFirstStepIds, id};
+    if (_activeFirstStepId == id) {
+      _recentlyCompletedFirstStep = definition;
+      _activeFirstStepId = null;
+    }
     await _storage.saveCompletedFirstSteps(_completedFirstStepIds);
     await _maybeNotifyFirstStepsCompleted();
     notifyListeners();
@@ -1142,7 +1196,10 @@ class AppState extends ChangeNotifier {
     _calendarEvents = next;
     await _storage.saveCalendarEvents(_calendarEvents);
     // Android notification: only if startTime exists.
-    await _notifications?.scheduleOrUpdateForCalendarEvent(event);
+    await _notifications?.scheduleOrUpdateForCalendarEvent(
+      event,
+      isEn: _locale.languageCode == 'en',
+    );
     if (event.sourceType != 'task') {
       await markFirstStepComplete(firstStepCalendarEvent);
     }
@@ -1163,6 +1220,7 @@ class AppState extends ChangeNotifier {
     final idx = _habits.indexWhere((h) => h.id == habit.id);
     final next = [..._habits];
     final isNew = idx < 0;
+    final shouldShowHomeHint = isNew && _habits.isEmpty && !_habitHomeHintShown;
     if (isNew) {
       next.insert(0, habit);
     } else {
@@ -1171,6 +1229,9 @@ class AppState extends ChangeNotifier {
     _habits = next;
     await _storage.saveHabits(_habits);
     if (isNew) {
+      if (shouldShowHomeHint) {
+        _pendingHabitHomeHint = true;
+      }
       await _notifications?.showHabitCreatedEncouragement(
         habit,
         isEn: _locale.languageCode == 'en',

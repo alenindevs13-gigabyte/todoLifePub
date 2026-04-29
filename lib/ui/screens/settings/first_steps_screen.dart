@@ -34,6 +34,13 @@ class FirstStepsScreen extends StatelessWidget {
                 'Этот список помогает пройти основные разделы приложения после обучения.',
               ),
             ),
+            const SizedBox(height: 8),
+            Text(
+              context.tr(
+                'Быстрый старт можно пропустить и исследовать приложение самостоятельно. Вернуться к нему можно позже: Настройки → Первые шаги.',
+              ),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
             const SizedBox(height: 16),
             if (steps.isEmpty)
               Card(
@@ -79,7 +86,10 @@ class FirstStepsScreen extends StatelessWidget {
                         leading: const Icon(Icons.radio_button_unchecked),
                         title: Text(context.tr(step.titleKey)),
                         trailing: const Icon(Icons.chevron_right),
-                        onTap: () => context.go(step.route),
+                        onTap: () {
+                          appState.startFirstStepTraining(step.id);
+                          context.go(step.route);
+                        },
                       ),
                   ],
                 ),

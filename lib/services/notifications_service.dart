@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -10,12 +11,28 @@ import '../models/calendar_event.dart';
 import '../models/habit_item.dart';
 import '../models/task_item.dart';
 
+@pragma('vm:entry-point')
+void notificationTapBackground(NotificationResponse response) {
+  NotificationsService.handleNotificationResponse(response);
+}
+
 class NotificationsService {
   NotificationsService(this._plugin);
 
   final FlutterLocalNotificationsPlugin _plugin;
   final Random _random = Random();
   int _notificationNonce = 0;
+  static const _eventAcceptActionId = 'event_accept';
+  static const _eventSnoozeActionId = 'event_snooze_5';
+  static const _eventReminderPayloadType = 'calendar_event_reminder_v1';
+  static final _eventVibrationPattern = Int64List.fromList([
+    0,
+    700,
+    250,
+    700,
+    250,
+    700,
+  ]);
   static const _habitEncouragements = <String>[
     'Маленький шаг каждый день.',
     'Отличное начало. Главное - регулярность.',
@@ -63,12 +80,8 @@ class NotificationsService {
     const initSettings = InitializationSettings(android: androidInit);
     await _plugin.initialize(
       settings: initSettings,
-      onDidReceiveNotificationResponse: (r) async {
-        // Close action for summary notification.
-        if (r.actionId == 'next' && r.id != null) {
-          await _plugin.cancel(id: r.id!);
-        }
-      },
+      onDidReceiveNotificationResponse: handleNotificationResponse,
+      onDidReceiveBackgroundNotificationResponse: notificationTapBackground,
     );
 
     // Android 13+ runtime permission.
@@ -247,7 +260,10 @@ class NotificationsService {
     return (nowPart | _notificationNonce) & 0x7FFFFFFF;
   }
 
-  Future<void> scheduleOrUpdateForCalendarEvent(CalendarEvent e) async {
+  Future<void> scheduleOrUpdateForCalendarEvent(
+    CalendarEvent e, {
+    required bool isEn,
+  }) async {
     if (kIsWeb) return;
     final scheduled = _scheduledDateTime(e);
     if (scheduled == null) {
@@ -260,27 +276,59 @@ class NotificationsService {
       return;
     }
 
-    final androidDetails = AndroidNotificationDetails(
-      'calendar_events',
-      'Calendar events',
-      channelDescription: 'Notifications for scheduled calendar events',
-      importance: Importance.max,
-      priority: Priority.high,
-      playSound: true,
-      enableVibration: true,
-      channelShowBadge: false,
+    final notificationBody = _eventReminderBody(e);
+    final payload = _eventReminderPayload(
+      eventId: e.id,
+      title: e.title,
+      body: notificationBody,
+      isEn: isEn,
     );
 
-    final details = NotificationDetails(android: androidDetails);
     final id = _stableId(e.id);
 
     await _plugin.zonedSchedule(
       id: id,
       scheduledDate: tz.TZDateTime.from(scheduled, tz.local),
-      notificationDetails: details,
+      notificationDetails: _eventReminderDetails(isEn: isEn),
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
       title: e.title,
-      body: '${e.dateKey} ${e.startTime}',
+      body: notificationBody,
+      payload: payload,
+    );
+  }
+
+  static Future<void> handleNotificationResponse(
+    NotificationResponse response,
+  ) async {
+    final id = response.id;
+    if (response.actionId == 'next' && id != null) {
+      await FlutterLocalNotificationsPlugin().cancel(id: id);
+      return;
+    }
+    if (id == null ||
+        (response.actionId != _eventAcceptActionId &&
+            response.actionId != _eventSnoozeActionId)) {
+      return;
+    }
+
+    final plugin = FlutterLocalNotificationsPlugin();
+    await plugin.cancel(id: id);
+    if (response.actionId != _eventSnoozeActionId) return;
+
+    final payload = _decodeEventReminderPayload(response.payload);
+    if (payload == null) return;
+    await _ensureTimezoneForBackground();
+    final isEn = payload['isEn'] == true;
+    await plugin.zonedSchedule(
+      id: id,
+      scheduledDate: tz.TZDateTime.now(
+        tz.local,
+      ).add(const Duration(minutes: 5)),
+      notificationDetails: _eventReminderDetails(isEn: isEn),
+      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      title: payload['title']?.toString() ?? (isEn ? 'Event' : 'Событие'),
+      body: payload['body']?.toString() ?? '',
+      payload: response.payload,
     );
   }
 
@@ -307,6 +355,82 @@ class NotificationsService {
     if (y == null || mo == null || da == null) return null;
     final start = DateTime(y, mo, da, h, m);
     return start.subtract(Duration(minutes: reminder));
+  }
+
+  static NotificationDetails _eventReminderDetails({required bool isEn}) {
+    final androidDetails = AndroidNotificationDetails(
+      'calendar_event_reminders_v2_vibration_only',
+      'Calendar event reminders',
+      channelDescription:
+          'Alarm-like calendar event reminders: vibration only, no sound',
+      importance: Importance.max,
+      priority: Priority.high,
+      playSound: false,
+      enableVibration: true,
+      vibrationPattern: _eventVibrationPattern,
+      channelShowBadge: false,
+      category: AndroidNotificationCategory.alarm,
+      actions: [
+        AndroidNotificationAction(
+          _eventAcceptActionId,
+          isEn ? 'Accept' : 'Принять',
+          showsUserInterface: false,
+          cancelNotification: true,
+          semanticAction: SemanticAction.markAsRead,
+        ),
+        AndroidNotificationAction(
+          _eventSnoozeActionId,
+          isEn ? 'Remind in 5 min' : 'Напомнить через 5 минут',
+          showsUserInterface: false,
+          cancelNotification: true,
+          semanticAction: SemanticAction.none,
+        ),
+      ],
+    );
+    return NotificationDetails(android: androidDetails);
+  }
+
+  static Future<void> _ensureTimezoneForBackground() async {
+    try {
+      tz.initializeTimeZones();
+      tz.setLocalLocation(tz.local);
+    } catch (_) {
+      tz.setLocalLocation(tz.UTC);
+    }
+  }
+
+  static String _eventReminderPayload({
+    required String eventId,
+    required String title,
+    required String body,
+    required bool isEn,
+  }) {
+    return jsonEncode({
+      'type': _eventReminderPayloadType,
+      'eventId': eventId,
+      'title': title,
+      'body': body,
+      'isEn': isEn,
+    });
+  }
+
+  static Map<String, Object?>? _decodeEventReminderPayload(String? payload) {
+    if (payload == null || payload.trim().isEmpty) return null;
+    try {
+      final decoded = jsonDecode(payload);
+      if (decoded is! Map) return null;
+      if (decoded['type'] != _eventReminderPayloadType) return null;
+      return decoded.map((key, value) => MapEntry(key.toString(), value));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static String _eventReminderBody(CalendarEvent e) {
+    final time = e.startTime == null || e.startTime!.trim().isEmpty
+        ? ''
+        : ' ${e.startTime}';
+    return '${e.dateKey}$time';
   }
 
   int _stableId(String s) {

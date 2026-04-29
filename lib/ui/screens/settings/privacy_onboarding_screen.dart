@@ -153,7 +153,7 @@ class _PrivacyOnboardingScreenState extends State<PrivacyOnboardingScreen> {
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 8),
-                          Text(item.text, textAlign: TextAlign.center),
+                          Text(item.text, textAlign: TextAlign.justify),
                           const SizedBox(height: 20),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -254,7 +254,7 @@ class _PrivacyOnboardingScreenState extends State<PrivacyOnboardingScreen> {
                           isEn
                               ? 'You can set a PIN to protect tasks and finance screens if someone gets access to your phone.'
                               : 'Можно установить PIN-код, чтобы защитить задачи и финансы, если кто-то возьмёт телефон.',
-                          textAlign: TextAlign.center,
+                          textAlign: TextAlign.justify,
                         ),
                         const SizedBox(height: 16),
                         _OnboardingActionButton(
@@ -278,7 +278,7 @@ class _PrivacyOnboardingScreenState extends State<PrivacyOnboardingScreen> {
                           isEn
                               ? 'You can always change this later in Settings → Privacy.'
                               : 'Можно изменить позже в Настройки → Конфиденциальность.',
-                          textAlign: TextAlign.center,
+                          textAlign: TextAlign.justify,
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -327,11 +327,31 @@ class _OnboardingActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const compactStyle = ButtonStyle(
+      minimumSize: WidgetStatePropertyAll(Size(0, 32)),
+      padding: WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      ),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: VisualDensity.compact,
+    );
+    final theme = Theme.of(context);
+
     return Align(
       alignment: Alignment.center,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 280),
-        child: SizedBox(width: double.infinity, child: child),
+        constraints: const BoxConstraints(maxWidth: 187),
+        child: SizedBox(
+          width: double.infinity,
+          child: Theme(
+            data: theme.copyWith(
+              filledButtonTheme: FilledButtonThemeData(style: compactStyle),
+              outlinedButtonTheme: OutlinedButtonThemeData(style: compactStyle),
+              textButtonTheme: TextButtonThemeData(style: compactStyle),
+            ),
+            child: child,
+          ),
+        ),
       ),
     );
   }
@@ -496,7 +516,7 @@ class _PinSetupPageState extends State<_PinSetupPage> {
                         isEn
                             ? 'Enter and confirm a PIN. It will be used to unlock the app.'
                             : 'Введите и повторите PIN-код. Он будет использоваться для разблокировки приложения.',
-                        textAlign: TextAlign.center,
+                        textAlign: TextAlign.justify,
                       ),
                       const SizedBox(height: 16),
                       TextField(

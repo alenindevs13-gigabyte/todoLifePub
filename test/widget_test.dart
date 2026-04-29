@@ -17,6 +17,7 @@ import 'package:todolife/ui/screens/settings/first_steps_screen.dart';
 import 'package:todolife/ui/screens/finance/salary_split_screen.dart';
 import 'package:todolife/ui/screens/settings/settings_screen.dart';
 import 'package:todolife/ui/screens/tasks/task_list_screen.dart';
+import 'package:todolife/ui/widgets/realistic_time_picker_dialog.dart';
 
 import 'widget_test_common.dart';
 
@@ -91,6 +92,49 @@ void main() {
     expect(find.byType(SettingsScreen), findsOneWidget);
   });
 
+  testWidgets('Time picker keeps hour mode and supports one-minute steps', (
+    WidgetTester tester,
+  ) async {
+    TimeOfDay? picked;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              picked = await RealisticTimePickerDialog.show(
+                context,
+                initial: const TimeOfDay(hour: 2, minute: 35),
+              );
+            },
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('open'));
+    await pumpSettleFast(tester);
+    final clockFace = find.byKey(
+      const ValueKey('realistic-time-picker-clock-face'),
+    );
+    await tester.tapAt(tester.getCenter(clockFace) + const Offset(120, 0));
+    await pumpSettleFast(tester);
+
+    expect(find.text('03'), findsOneWidget);
+    expect(find.text('35'), findsOneWidget);
+
+    await tester.tap(find.text('35'));
+    await pumpSettleFast(tester);
+    await tester.tapAt(tester.getCenter(clockFace) + const Offset(-80, 89));
+    await pumpSettleFast(tester);
+    await tester.ensureVisible(find.text('OK'));
+    await pumpSettleFast(tester);
+    await tester.tap(find.text('OK'));
+    await pumpSettleFast(tester);
+
+    expect(picked, const TimeOfDay(hour: 3, minute: 37));
+  });
+
   testWidgets('Finance: first entry shows protection intro', (
     WidgetTester tester,
   ) async {
@@ -114,6 +158,49 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('Finance privacy details open privacy documents page', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+
+    await tester.tap(find.text('Финансы'));
+    await pumpSettleFast(tester);
+    await tester.tap(find.text('Подробнее о конфиденциальности'));
+    await pumpSettleFast(tester);
+
+    expect(find.text('Документы конфиденциальности'), findsOneWidget);
+    expect(find.text('Политика конфиденциальности'), findsOneWidget);
+    expect(find.text('Условия использования'), findsOneWidget);
+    expect(find.text('Согласие (шаблон)'), findsOneWidget);
+  });
+
+  testWidgets('Screenshot blocking requires PIN confirmation', (
+    WidgetTester tester,
+  ) async {
+    final appState = await pumpApp(tester);
+    await appState.setAppPin('1234');
+
+    await tester.tap(find.text('Настройки'));
+    await pumpSettleFast(tester);
+    await tester.tap(find.text('Конфиденциальность'));
+    await pumpSettleFast(tester);
+
+    expect(find.text('Запрет скриншотов'), findsOneWidget);
+    expect(find.text('Запрет скриншотов (Android)'), findsNothing);
+
+    await tester.drag(find.byType(ListView), const Offset(0, -600));
+    await pumpSettleFast(tester);
+    await tester.tap(find.widgetWithText(SwitchListTile, 'Запрет скриншотов'));
+    await pumpSettleFast(tester);
+
+    expect(find.text('Введите PIN-код'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, '1234');
+    await tester.tap(find.text('Подтвердить'));
+    await pumpSettleFast(tester);
+
+    expect(appState.lockSettings.preventScreenshots, isTrue);
   });
 
   testWidgets('First steps: prompt can be dismissed and remains in Settings', (
@@ -167,6 +254,50 @@ void main() {
 
     expect(find.text('Создайте первую ежедневную задачу'), findsNothing);
     expect(find.text('Добавьте событие в календарь'), findsOneWidget);
+  });
+
+  testWidgets('First steps: guided step returns to checklist with notice', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester, showFirstStepsPrompt: true);
+
+    await tester.tap(find.text('Пройти'));
+    await pumpSettleFast(tester);
+    await tester.tap(find.text('Настройте раздел финансов'));
+    await pumpSettleFast(tester);
+    await tester.tap(find.text('Понятно, открыть финансы'));
+    await tester.pump(const Duration(milliseconds: 900));
+    await pumpSettleFast(tester);
+
+    expect(find.byType(FirstStepsScreen), findsOneWidget);
+    expect(find.text('Настройте раздел финансов'), findsNothing);
+    expect(
+      find.text('Задача выполнена: Настройте раздел финансов'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('First steps: completion shows enjoy app dialog', (
+    WidgetTester tester,
+  ) async {
+    final appState = await pumpApp(tester, showFirstStepsPrompt: true);
+
+    await tester.tap(find.text('Пройти'));
+    await pumpSettleFast(tester);
+    for (final step in AppState.firstStepDefinitions) {
+      if (step.id != AppState.firstStepFinance) {
+        await appState.markFirstStepComplete(step.id);
+      }
+    }
+    await pumpSettleFast(tester);
+    await tester.tap(find.text('Настройте раздел финансов'));
+    await pumpSettleFast(tester);
+    await tester.tap(find.text('Понятно, открыть финансы'));
+    await pumpSettleFast(tester);
+
+    expect(find.text('Быстрый старт пройден'), findsOneWidget);
+    expect(find.text('Приятного использования приложения.'), findsOneWidget);
+    expect(find.text('Отлично'), findsOneWidget);
   });
 
   testWidgets('First steps: completed state and reset work', (
@@ -494,6 +625,15 @@ void main() {
     expect(find.text('Вода утром'), findsOneWidget);
 
     await tester.tap(find.text('Главная'));
+    await pumpSettleFast(tester);
+    expect(find.text('Привычки на главном экране'), findsOneWidget);
+    expect(
+      find.text(
+        'Карточку привычки можно смахнуть вверх, чтобы скрыть её с главного экрана. Скрытые привычки остаются в календаре, а на главной появится тонкая палочка для возврата.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Понятно'));
     await pumpSettleFast(tester);
     expect(find.text('Вода утром'), findsOneWidget);
     expect(find.text('ДНЕЙ'), findsOneWidget);

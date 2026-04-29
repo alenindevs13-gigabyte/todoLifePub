@@ -131,72 +131,56 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Card(
-            child: Column(
-              children: [
-                SwitchListTile(
-                  secondary: const Icon(Icons.auto_delete_outlined),
-                  title: Text(
-                    isEn ? 'Archive cleanup' : 'Очистка архива задач',
-                  ),
-                  subtitle: Text(
-                    appState.taskArchiveCleanupEnabled
-                        ? (isEn
-                              ? 'Delete archived tasks after ${appState.taskArchiveCleanupDays} days'
-                              : 'Удалять задачи из архива через ${appState.taskArchiveCleanupDays} дней')
-                        : (isEn
-                              ? 'Off: archive is kept until manual deletion'
-                              : 'Выключено: архив хранится до ручного удаления'),
-                  ),
-                  value: appState.taskArchiveCleanupEnabled,
-                  onChanged: (v) => appState.setTaskArchiveCleanupEnabled(v),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  enabled: appState.taskArchiveCleanupEnabled,
-                  leading: const Icon(Icons.schedule_outlined),
-                  title: Text(isEn ? 'Cleanup period' : 'Срок очистки архива'),
-                  subtitle: Text(
-                    isEn
-                        ? '${appState.taskArchiveCleanupDays} days'
-                        : '${appState.taskArchiveCleanupDays} дней',
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: !appState.taskArchiveCleanupEnabled
-                      ? null
-                      : () async {
-                          final selected = await showModalBottomSheet<int>(
-                            context: context,
-                            builder: (context) => SafeArea(
-                              child: ListView(
-                                shrinkWrap: true,
-                                children: [
-                                  ListTile(
-                                    title: Text(
-                                      isEn
-                                          ? 'Cleanup period'
-                                          : 'Срок очистки архива',
-                                    ),
-                                  ),
-                                  for (final days in const [10, 20, 30])
-                                    RadioListTile<int>(
-                                      value: days,
-                                      groupValue:
-                                          appState.taskArchiveCleanupDays,
-                                      title: Text(
-                                        isEn ? '$days days' : '$days дней',
-                                      ),
-                                      onChanged: (v) =>
-                                          Navigator.of(context).pop(v),
-                                    ),
-                                ],
-                              ),
+            child: ListTile(
+              leading: const Icon(Icons.auto_delete_outlined),
+              title: Text(isEn ? 'Archive cleanup' : 'Очистка архива задач'),
+              subtitle: Text(
+                appState.taskArchiveCleanupEnabled
+                    ? (isEn
+                          ? 'Delete archived tasks after ${appState.taskArchiveCleanupDays} days. Default is 10 days.'
+                          : 'Удалять задачи из архива через ${appState.taskArchiveCleanupDays} дней. По умолчанию — 10 дней.')
+                    : (isEn
+                          ? 'Off: archive is kept until manual deletion. Default period is 10 days.'
+                          : 'Выключено: архив хранится до ручного удаления. Срок по умолчанию — 10 дней.'),
+              ),
+              trailing: Switch(
+                value: appState.taskArchiveCleanupEnabled,
+                onChanged: (v) => appState.setTaskArchiveCleanupEnabled(v),
+              ),
+              onTap: () async {
+                final selected = await showModalBottomSheet<int>(
+                  context: context,
+                  builder: (context) => SafeArea(
+                    child: ListView(
+                      shrinkWrap: true,
+                      children: [
+                        ListTile(
+                          title: Text(
+                            isEn ? 'Cleanup period' : 'Срок очистки архива',
+                          ),
+                          subtitle: Text(
+                            isEn
+                                ? 'Default is 10 days'
+                                : 'По умолчанию — 10 дней',
+                          ),
+                        ),
+                        for (final days in const [10, 20, 30])
+                          ListTile(
+                            leading: Icon(
+                              days == appState.taskArchiveCleanupDays
+                                  ? Icons.radio_button_checked
+                                  : Icons.radio_button_unchecked,
                             ),
-                          );
-                          if (selected == null) return;
-                          await appState.setTaskArchiveCleanupDays(selected);
-                        },
-                ),
-              ],
+                            title: Text(isEn ? '$days days' : '$days дней'),
+                            onTap: () => Navigator.of(context).pop(days),
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+                if (selected == null) return;
+                await appState.setTaskArchiveCleanupDays(selected);
+              },
             ),
           ),
         ],

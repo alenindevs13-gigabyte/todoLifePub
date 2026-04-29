@@ -76,10 +76,11 @@ class AppStrings {
       : 'Старт: $start\nДней подряд: $days';
 
   String habitSaved(bool isEdit) {
-    if (isEn)
+    if (isEn) {
       return isEdit
           ? 'Habit updated'
           : 'Great start: habit created. One small step every day.';
+    }
     return isEdit
         ? 'Привычка обновлена'
         : 'Отличное начало: привычка создана. Маленький шаг каждый день.';
@@ -120,13 +121,21 @@ const _en = <String, String>{
   'Настройки': 'Settings',
   'Первые шаги': 'First steps',
   'Быстрый старт': 'Quick start',
+  'Быстрый старт пройден': 'Quick start completed',
+  'Приятного использования приложения.': 'Enjoy using the app.',
+  'Отлично': 'Great',
   'Пройти быстрый старт?': 'Start quick start?',
   'Короткое обучение поможет пройти основные разделы todoLife.':
       'A short guide will help you explore the main todoLife sections.',
+  'Можно отказаться и изучать приложение самостоятельно. Вернуться можно позже: Настройки → Первые шаги.':
+      'You can skip it and explore the app on your own. You can return later: Settings → First steps.',
   'Не сейчас': 'Not now',
   'Пройти': 'Start',
   'Быстрый старт можно пройти позже: Настройки → Первые шаги.':
       'You can start quick start later: Settings → First steps.',
+  'Быстрый старт можно пропустить и исследовать приложение самостоятельно. Вернуться к нему можно позже: Настройки → Первые шаги.':
+      'You can skip quick start and explore the app on your own. You can return later: Settings → First steps.',
+  'Задача выполнена': 'Task completed',
   'Этот список помогает пройти основные разделы приложения после обучения.':
       'This checklist helps you explore the main sections after onboarding.',
   'Создайте первую ежедневную задачу': 'Create your first daily task',
@@ -169,6 +178,9 @@ const _en = <String, String>{
       'Reliability check and system settings',
   'Конфиденциальность': 'Privacy',
   'Политика, условия, управление данными': 'Policy, terms, data controls',
+  'Документы конфиденциальности': 'Privacy documents',
+  'Политика, условия использования и согласие на обработку данных':
+      'Policy, terms of use, and data processing consent',
   'Очистка архива задач': 'Archive cleanup',
   'Выключено: архив хранится до ручного удаления':
       'Off: archive is kept until manual deletion',
@@ -213,6 +225,9 @@ const _en = <String, String>{
   'Сохранить': 'Save',
   'События': 'Events',
   'Привычки': 'Habits',
+  'Привычки на главном экране': 'Habits on Home',
+  'Карточку привычки можно смахнуть вверх, чтобы скрыть её с главного экрана. Скрытые привычки остаются в календаре, а на главной появится тонкая палочка для возврата.':
+      'Swipe a habit card up to hide it from Home. Hidden habits stay in Calendar, and Home will show a thin handle to bring them back.',
   'Создать привычку': 'Create habit',
   'Сбросить все привычки?': 'Reset all habits?',
   'Все привычки будут удалены. Это действие нельзя отменить.':
@@ -347,7 +362,7 @@ const _en = <String, String>{
   'Блокировка приложения': 'App lock',
   'PIN при возврате в приложение': 'PIN when returning to the app',
   'Автоблокировка': 'Auto-lock',
-  'Запрет скриншотов (Android)': 'Block screenshots (Android)',
+  'Запрет скриншотов': 'Block screenshots',
   'Скрывает экран в скриншотах и записи':
       'Hides the screen in screenshots and recordings',
   'Сбросить все данные': 'Reset all data',

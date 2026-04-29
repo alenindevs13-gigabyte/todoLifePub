@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../app_state.dart';
 import '../../../l10n/app_strings.dart';
 import '../../../models/habit_item.dart';
 import '../../scope/app_state_scope.dart';
@@ -20,6 +21,29 @@ class _ScreenQuote {
   final String? source;
 }
 
+bool _homeDark(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark;
+
+Color _homeForeground(BuildContext context, {double alpha = 1}) {
+  final color = _homeDark(context)
+      ? Colors.white
+      : Theme.of(context).colorScheme.onSurface;
+  return color.withValues(alpha: alpha);
+}
+
+Color _homeGlassFill(BuildContext context, {double lightAlpha = 0.72}) {
+  final scheme = Theme.of(context).colorScheme;
+  return (_homeDark(context) ? Colors.white : scheme.surfaceContainerHighest)
+      .withValues(alpha: _homeDark(context) ? 0.10 : lightAlpha);
+}
+
+Color _homeGlassBorder(BuildContext context, {double lightAlpha = 0.95}) {
+  final scheme = Theme.of(context).colorScheme;
+  return (_homeDark(context) ? Colors.white : scheme.outlineVariant).withValues(
+    alpha: _homeDark(context) ? 0.22 : lightAlpha,
+  );
+}
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -33,6 +57,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Timer? _quoteTimer;
   int _quoteIndex = 0;
   final _quoteRandom = math.Random();
+  bool _habitHomeHintDialogShowing = false;
 
   /// Стоики, коучи, бизнес-спикеры, мысли о деньгах и об отношении к жизни.
   static const _quotes = <_ScreenQuote>[
@@ -571,6 +596,16 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final appState = AppStateScope.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = _homeDark(context);
+    if (TickerMode.valuesOf(context).enabled &&
+        appState.shouldShowHabitHomeHint &&
+        !_habitHomeHintDialogShowing) {
+      _habitHomeHintDialogShowing = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _showHabitHomeHint(appState);
+      });
+    }
 
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -604,15 +639,21 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         Positioned.fill(
           child: Container(
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [
-                  Color(0xC8000000),
-                  Color(0x8A000000),
-                  Color(0x66000000),
-                ],
+                colors: isDark
+                    ? const [
+                        Color(0xC8000000),
+                        Color(0x8A000000),
+                        Color(0x66000000),
+                      ]
+                    : [
+                        scheme.surface.withValues(alpha: 0.94),
+                        scheme.surface.withValues(alpha: 0.82),
+                        scheme.primaryContainer.withValues(alpha: 0.62),
+                      ],
                 stops: [0.0, 0.55, 1.0],
               ),
             ),
@@ -638,8 +679,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         children: [
                           Text(
                             topTitle,
-                            style: const TextStyle(
-                              color: Colors.white,
+                            style: TextStyle(
+                              color: _homeForeground(context),
                               fontSize: 14,
                               letterSpacing: 2.6,
                               fontWeight: FontWeight.w600,
@@ -649,7 +690,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           Text(
                             topSubtitle,
                             style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.65),
+                              color: _homeForeground(context, alpha: 0.65),
                               fontSize: 10,
                               letterSpacing: 2.4,
                               fontWeight: FontWeight.w500,
@@ -687,7 +728,6 @@ class _HomeScreenState extends State<HomeScreen> {
                         left: 0,
                         top: activeHabits.isEmpty ? 72 : 142,
                         child: _HiddenHabitsHandle(
-                          count: hiddenHomeHabits.length,
                           onReveal: () async {
                             final count = hiddenHomeHabits.length;
                             await appState.showHiddenHabitsOnHome();
@@ -805,6 +845,31 @@ class _HomeScreenState extends State<HomeScreen> {
       ],
     );
   }
+
+  Future<void> _showHabitHomeHint(AppState appState) async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.swipe_up_outlined),
+        title: Text(dialogContext.tr('Привычки на главном экране')),
+        content: Text(
+          dialogContext.tr(
+            'Карточку привычки можно смахнуть вверх, чтобы скрыть её с главного экрана. Скрытые привычки остаются в календаре, а на главной появится тонкая палочка для возврата.',
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(dialogContext.tr('Понятно')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    _habitHomeHintDialogShowing = false;
+    await appState.dismissHabitHomeHint();
+  }
 }
 
 class _HabitGlassStrip extends StatelessWidget {
@@ -835,9 +900,8 @@ class _HabitGlassStrip extends StatelessWidget {
 }
 
 class _HiddenHabitsHandle extends StatelessWidget {
-  const _HiddenHabitsHandle({required this.count, required this.onReveal});
+  const _HiddenHabitsHandle({required this.onReveal});
 
-  final int count;
   final VoidCallback onReveal;
 
   @override
@@ -848,55 +912,29 @@ class _HiddenHabitsHandle extends StatelessWidget {
       onHorizontalDragEnd: (_) => onReveal(),
       onVerticalDragEnd: (_) => onReveal(),
       child: SizedBox(
-        width: 34,
-        height: 76,
+        width: 32,
+        height: 90,
         child: Align(
           alignment: Alignment.centerLeft,
           child: ClipRRect(
-            borderRadius: const BorderRadius.horizontal(
-              right: Radius.circular(16),
-            ),
+            borderRadius: BorderRadius.circular(999),
             child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
               child: Container(
-                width: 24,
-                height: 64,
+                width: 8,
+                height: 72,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.10),
-                  border: Border(
-                    top: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.18),
-                    ),
-                    right: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.24),
-                    ),
-                    bottom: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.18),
-                    ),
-                  ),
+                  color: _homeForeground(context, alpha: 0.42),
+                  borderRadius: BorderRadius.circular(999),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.12),
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.shadow.withValues(alpha: 0.08),
                       blurRadius: 14,
                       offset: const Offset(0, 6),
                     ),
                   ],
-                ),
-                child: Center(
-                  child: count > 1
-                      ? Text(
-                          '$count',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        )
-                      : const Icon(
-                          Icons.visibility_outlined,
-                          color: Colors.white,
-                          size: 15,
-                        ),
                 ),
               ),
             ),
@@ -915,11 +953,14 @@ class _HabitDismissBackground extends StatelessWidget {
     return Container(
       width: 98,
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.22),
+        color: _homeGlassFill(context, lightAlpha: 0.86),
         borderRadius: BorderRadius.circular(18),
       ),
-      child: const Center(
-        child: Icon(Icons.visibility_off_outlined, color: Colors.white),
+      child: Center(
+        child: Icon(
+          Icons.visibility_off_outlined,
+          color: _homeForeground(context),
+        ),
       ),
     );
   }
@@ -941,9 +982,9 @@ class _HabitGlassCard extends StatelessWidget {
           width: 98,
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.10),
+            color: _homeGlassFill(context),
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+            border: Border.all(color: _homeGlassBorder(context)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -952,8 +993,8 @@ class _HabitGlassCard extends StatelessWidget {
                 '$days',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: _homeForeground(context),
                   fontSize: 26,
                   height: 1,
                   fontWeight: FontWeight.w800,
@@ -964,7 +1005,7 @@ class _HabitGlassCard extends StatelessWidget {
               Text(
                 context.tr('ДНЕЙ'),
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.58),
+                  color: _homeForeground(context, alpha: 0.58),
                   fontSize: 8,
                   letterSpacing: 1.8,
                   fontWeight: FontWeight.w700,
@@ -976,7 +1017,7 @@ class _HabitGlassCard extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.90),
+                  color: _homeForeground(context, alpha: 0.90),
                   fontSize: 11,
                   height: 1.12,
                   fontWeight: FontWeight.w600,
@@ -1023,7 +1064,7 @@ class _QuoteView extends StatelessWidget {
               maxLines: quoteLines,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.92),
+                color: _homeForeground(context, alpha: 0.92),
                 fontSize: quoteSize,
                 height: 1.16,
                 fontWeight: FontWeight.w600,
@@ -1037,7 +1078,7 @@ class _QuoteView extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.62),
+                  color: _homeForeground(context, alpha: 0.62),
                   fontSize: authorSize,
                   letterSpacing: 0.2,
                   fontWeight: FontWeight.w500,
@@ -1094,7 +1135,7 @@ class _BottomCalendar extends StatelessWidget {
                 onPressed: onPrevWeek,
                 icon: Icon(
                   Icons.chevron_left,
-                  color: Colors.white.withValues(alpha: 0.75),
+                  color: _homeForeground(context, alpha: 0.75),
                 ),
               ),
               TextButton(
@@ -1102,7 +1143,7 @@ class _BottomCalendar extends StatelessWidget {
                 child: Text(
                   context.tr('СЕГОДНЯ'),
                   style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.72),
+                    color: _homeForeground(context, alpha: 0.72),
                     fontSize: 10,
                     letterSpacing: 2.2,
                     fontWeight: FontWeight.w700,
@@ -1114,7 +1155,7 @@ class _BottomCalendar extends StatelessWidget {
                   dateText,
                   textAlign: TextAlign.right,
                   style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.42),
+                    color: _homeForeground(context, alpha: 0.42),
                     fontSize: 11,
                     letterSpacing: 2.8,
                     fontWeight: FontWeight.w500,
@@ -1125,7 +1166,7 @@ class _BottomCalendar extends StatelessWidget {
                 onPressed: onNextWeek,
                 icon: Icon(
                   Icons.chevron_right,
-                  color: Colors.white.withValues(alpha: 0.75),
+                  color: _homeForeground(context, alpha: 0.75),
                 ),
               ),
             ],
@@ -1186,7 +1227,7 @@ class _BottomCalendar extends StatelessWidget {
                           ? 'EVENTS: ${events.length}'
                           : 'СОБЫТИЙ: ${events.length}',
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.62),
+                        color: _homeForeground(context, alpha: 0.62),
                         fontSize: 9,
                         letterSpacing: 2.0,
                         fontWeight: FontWeight.w600,
@@ -1198,7 +1239,7 @@ class _BottomCalendar extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.52),
+                        color: _homeForeground(context, alpha: 0.52),
                         fontSize: 9,
                         letterSpacing: 1.6,
                         fontWeight: FontWeight.w500,
@@ -1215,7 +1256,7 @@ class _BottomCalendar extends StatelessWidget {
                 context.strings.isEn ? 'NO EVENTS' : 'СОБЫТИЙ НЕТ',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.45),
+                  color: _homeForeground(context, alpha: 0.45),
                   fontSize: 9,
                   letterSpacing: 2.0,
                   fontWeight: FontWeight.w600,
@@ -1246,9 +1287,11 @@ class _MiniDay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final border = selected
-        ? Colors.white.withValues(alpha: 0.8)
-        : Colors.white.withValues(alpha: 0.22);
-    final fg = selected ? Colors.white : Colors.white.withValues(alpha: 0.7);
+        ? _homeForeground(context, alpha: 0.8)
+        : _homeGlassBorder(context);
+    final fg = selected
+        ? _homeForeground(context)
+        : _homeForeground(context, alpha: 0.7);
 
     return InkWell(
       onTap: onTap,
@@ -1290,7 +1333,7 @@ class _MiniDay extends StatelessWidget {
               width: 4,
               decoration: BoxDecoration(
                 color: hasEvents
-                    ? Colors.white.withValues(alpha: 0.85)
+                    ? _homeForeground(context, alpha: 0.85)
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(99),
               ),
@@ -1300,7 +1343,7 @@ class _MiniDay extends StatelessWidget {
               Container(
                 height: 1,
                 width: 16,
-                color: Colors.white.withValues(alpha: 0.35),
+                color: _homeForeground(context, alpha: 0.35),
               ),
             ],
           ],

@@ -97,6 +97,13 @@ class AppRouter {
             AppStateScope(notifier: appState, child: const PrivacyScreen()),
       ),
       GoRoute(
+        path: '/settings/privacy/documents',
+        builder: (context, state) => AppStateScope(
+          notifier: appState,
+          child: const PrivacyDocumentsScreen(),
+        ),
+      ),
+      GoRoute(
         path: '/settings/notifications',
         builder: (context, state) => AppStateScope(
           notifier: appState,
@@ -128,7 +135,7 @@ class AppRouter {
           final id = state.uri.queryParameters['id'];
           final qp = <String, String>{
             'kind': kind ?? 'daily',
-            if (id != null) 'id': id,
+            ...?id == null ? null : {'id': id},
           };
           return Uri(path: '/tasks/edit', queryParameters: qp).toString();
         },
