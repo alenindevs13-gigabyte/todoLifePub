@@ -232,6 +232,23 @@ const _en = <String, String>{
   'Средства': 'Funds',
   'Калькулятор вклада': 'Deposit calculator',
   'План вкладов': 'Savings plan',
+  'Как защищены финансы': 'How finance is protected',
+  'Финансы под вашей защитой': 'Finance under your protection',
+  'Перед началом коротко расскажем, как todoLife относится к финансовым данным.':
+      'Before you start, here is how todoLife treats financial data.',
+  'Данные финансового раздела хранятся на вашем устройстве.':
+      'Finance section data is stored on your device.',
+  'Мы не отправляем суммы, категории и расчёты на сервер без вашего явного действия.':
+      'We do not send amounts, categories, or calculations to a server without your explicit action.',
+  'На поддерживаемых устройствах финансовые данные сохраняются в защищённом хранилище системы.':
+      'On supported devices, financial data is saved in the system protected storage.',
+  'Для дополнительной защиты можно включить PIN или биометрию в настройках.':
+      'For extra protection, you can enable PIN or biometrics in settings.',
+  'Это короткое объяснение можно открыть позже в разделе Конфиденциальность.':
+      'You can open this short explanation later in Privacy.',
+  'Понятно, открыть финансы': 'Got it, open Finance',
+  'Подробнее о конфиденциальности': 'More about privacy',
+  'Понятно': 'Got it',
   'todoLife работает': 'todoLife works',
   'Депозитный калькулятор': 'Deposit calculator',
   'Значения не могут быть отрицательными.': 'Values cannot be negative.',

@@ -30,6 +30,12 @@ void main() {
     return appState;
   }
 
+  Future<void> acceptFinanceIntro(WidgetTester tester) async {
+    final button = find.text('Понятно, открыть финансы');
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('App renders bottom navigation items', (
     WidgetTester tester,
   ) async {
@@ -54,6 +60,7 @@ void main() {
     // Salary split.
     await tester.tap(find.text('Финансы'));
     await tester.pumpAndSettle();
+    await acceptFinanceIntro(tester);
     expect(
       find.byWidgetPredicate(
         (w) => w is TextField && w.decoration?.labelText == 'Средства',
@@ -71,6 +78,31 @@ void main() {
     await tester.tap(find.text('Настройки'));
     await tester.pumpAndSettle();
     expect(find.byType(SettingsScreen), findsOneWidget);
+  });
+
+  testWidgets('Finance: first entry shows protection intro', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+
+    await tester.tap(find.text('Финансы'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Финансы под вашей защитой'), findsOneWidget);
+    expect(
+      find.text('Данные финансового раздела хранятся на вашем устройстве.'),
+      findsOneWidget,
+    );
+
+    await acceptFinanceIntro(tester);
+
+    expect(find.text('Финансы под вашей защитой'), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is TextField && w.decoration?.labelText == 'Средства',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Task edit screen opens from daily task list', (
@@ -100,6 +132,7 @@ void main() {
 
       await tester.tap(find.text('Финансы'));
       await tester.pumpAndSettle();
+      await acceptFinanceIntro(tester);
       expect(
         find.byWidgetPredicate(
           (w) => w is TextField && w.decoration?.labelText == 'Средства',

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../l10n/app_strings.dart';
+import '../../scope/app_state_scope.dart';
 import 'deposit_calculator_screen.dart';
+import 'finance_privacy_intro_screen.dart';
 import 'salary_split_screen.dart';
 import 'savings_plan_screen.dart';
 
@@ -31,6 +33,22 @@ class _FinanceRootScreenState extends State<FinanceRootScreen>
 
   @override
   Widget build(BuildContext context) {
+    final appState = AppStateScope.of(context);
+    if (appState.showFinancePrivacyIntro) {
+      return FinancePrivacyIntroCard(
+        acceptLabel: context.tr('Понятно, открыть финансы'),
+        onAccepted: appState.dismissFinancePrivacyIntro,
+        onDetails: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => AppStateScope(
+              notifier: appState,
+              child: const FinancePrivacyIntroScreen(),
+            ),
+          ),
+        ),
+      );
+    }
+
     return Column(
       children: [
         Material(

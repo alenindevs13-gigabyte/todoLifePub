@@ -9,6 +9,7 @@ import '../../../services/android_secure_screen.dart';
 import '../../../services/app_lock_service.dart';
 import '../../../services/bug_report_service.dart';
 import '../../../app_state.dart';
+import '../finance/finance_privacy_intro_screen.dart';
 import '../tasks/task_list_screen.dart';
 import 'settings_section_back_button.dart';
 
@@ -376,6 +377,27 @@ class PrivacyScreen extends StatelessWidget {
                       ),
                     ),
                   ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.account_balance_wallet_outlined),
+                  title: Text(context.tr('Как защищены финансы')),
+                  subtitle: Text(
+                    context.tr(
+                      'Данные финансового раздела хранятся на вашем устройстве.',
+                    ),
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => AppStateScope(
+                        notifier: appState,
+                        child: const FinancePrivacyIntroScreen(),
+                      ),
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(height: 12),

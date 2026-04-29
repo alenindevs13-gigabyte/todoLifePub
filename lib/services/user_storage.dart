@@ -21,6 +21,7 @@ class UserStorage {
   static const _kTheme = 'app_theme_mode';
   static const _kLanguage = 'app_language_v1'; // 'ru' | 'en'
   static const _kPrivacyOnboardingShown = 'privacy_onboarding_shown_v1';
+  static const _kFinancePrivacyIntroShown = 'finance_privacy_intro_shown_v1';
   static const _kTasksDaily = 'tasks_daily_v1';
   static const _kTasksLong = 'tasks_long_v1';
   static const _kTasksArchive = 'tasks_archive_v1';
@@ -94,6 +95,11 @@ class UserStorage {
       _p.getBool(_kPrivacyOnboardingShown) ?? false;
   Future<void> savePrivacyOnboardingShown(bool v) =>
       _p.setBool(_kPrivacyOnboardingShown, v);
+
+  bool loadFinancePrivacyIntroShown() =>
+      _p.getBool(_kFinancePrivacyIntroShown) ?? false;
+  Future<void> saveFinancePrivacyIntroShown(bool v) =>
+      _p.setBool(_kFinancePrivacyIntroShown, v);
 
   Future<List<TaskItem>> loadTasks(TaskKind kind) async {
     final key = _tasksKey(kind);

@@ -74,6 +74,7 @@ class AppState extends ChangeNotifier {
   bool _deviceAuthInProgress = false;
   DateTime? _lastBackgroundAt;
   bool _showPrivacyOnboarding = false;
+  bool _showFinancePrivacyIntro = false;
   bool _consentCrashReports = false;
   bool _consentAnalytics = false;
   bool _taskArchiveCleanupEnabled = false;
@@ -87,6 +88,7 @@ class AppState extends ChangeNotifier {
   AppLockSettings get lockSettings => _lockSettings;
   bool get locked => _locked;
   bool get showPrivacyOnboarding => _showPrivacyOnboarding;
+  bool get showFinancePrivacyIntro => _showFinancePrivacyIntro;
   bool get consentCrashReportsEnabled => _consentCrashReports;
   bool get consentAnalyticsEnabled => _consentAnalytics;
   List<LogEntry> get recentLogs => _logs.snapshot();
@@ -228,6 +230,7 @@ class AppState extends ChangeNotifier {
     _showPrivacyOnboarding =
         (Platform.isAndroid || Platform.isIOS) &&
         !_storage.loadPrivacyOnboardingShown();
+    _showFinancePrivacyIntro = !_storage.loadFinancePrivacyIntroShown();
     _ready = true;
     // Best-effort anonymous app-open signal.
     // ignore: discarded_futures
@@ -388,6 +391,12 @@ class AppState extends ChangeNotifier {
   Future<void> dismissPrivacyOnboarding() async {
     _showPrivacyOnboarding = false;
     await _storage.savePrivacyOnboardingShown(true);
+    notifyListeners();
+  }
+
+  Future<void> dismissFinancePrivacyIntro() async {
+    _showFinancePrivacyIntro = false;
+    await _storage.saveFinancePrivacyIntroShown(true);
     notifyListeners();
   }
 
