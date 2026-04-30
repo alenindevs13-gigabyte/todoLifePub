@@ -275,6 +275,30 @@ const _en = <String, String>{
   'Понятно, открыть финансы': 'Got it, open Finance',
   'Подробнее о конфиденциальности': 'More about privacy',
   'Понятно': 'Got it',
+  'Экскурс по финансам': 'Finance tour',
+  'Обзор вкладок «Средства» и «Калькулятор вклада»':
+      'Overview of the Funds and Deposit calculator tabs',
+  'Возможности раздела «Финансы»': 'What you can do in Finance',
+  'Две вкладки — «Средства» и «Калькулятор вклада». Краткий обзор перед работой с цифрами; данные остаются на устройстве.':
+      'Two tabs—Funds and Deposit calculator. A short overview before working with numbers; data stays on your device.',
+  'Вкладка «Средства»: введите общую сумму в поле сверху и распределите её по категориям (обязательные и дополнительные).':
+      'Funds tab: enter the total amount at the top and split it across categories (required and optional).',
+  'Суммы по категориям можно ввести вручную или подставить процентными подсказками (чипы с долями).':
+      'Category amounts can be typed manually or filled using percentage hints (share chips).',
+  'Сохраняйте снимки бюджета в список и удаляйте ненужные; кнопка «Сбросить значения» обнуляет черновик в полях.':
+      'Save budget snapshots to the list and delete ones you do not need; Reset clears the draft in the fields.',
+  'После «Сохранить» поля на экране очищаются, сохранённый бюджет остаётся в списке ниже.':
+      'After Save, fields on screen clear; the saved budget stays in the list below.',
+  'При необходимости добавьте свою категорию с названием и суммой.':
+      'Add your own category with a name and amount when needed.',
+  'Вкладка «Калькулятор вклада»: укажите сумму, годовую ставку и срок в месяцах или годах.':
+      'Deposit calculator tab: enter amount, annual rate, and term in months or years.',
+  'Сложные проценты: показываются итоговая сумма и чистая прибыль.':
+      'Compound interest: shows the final amount and net profit.',
+  'Черновик полей калькулятора сохраняется на устройстве между запусками.':
+      'Calculator field drafts are saved on the device between app launches.',
+  'Этот экскурс можно снова открыть в разделе «Конфиденциальность».':
+      'You can open this tour again under Privacy.',
   'Об анонимной аналитике': 'About anonymous analytics',
   'Об отчётах о сбоях': 'About crash reports',
   'Анонимная аналитика': 'Anonymous analytics',

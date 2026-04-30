@@ -2,5 +2,5 @@
   "BUGREPORT_API_KEY": "same_as_wrangler_secret_BUGREPORT_API_KEY_on_todolife-bugreports",
   "ANALYTICS_ENDPOINT": "https://todolife-analytics.alenindevs13.workers.dev/events",
   "ANALYTICS_API_KEY": "same_as_wrangler_secret_ANALYTICS_API_KEY_on_todolife-analytics",
-  "APP_VERSION": "2.5.9"
+  "APP_VERSION": "2.5.10"
 }

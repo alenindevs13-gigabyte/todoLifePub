@@ -12,6 +12,7 @@ import '../../../services/app_lock_service.dart';
 import '../../../services/bug_report_service.dart';
 import '../../../app_state.dart';
 import '../finance/finance_privacy_intro_screen.dart';
+import '../finance/finance_tour_screen.dart';
 import '../tasks/task_list_screen.dart';
 import 'settings_section_back_button.dart';
 
@@ -431,6 +432,22 @@ class PrivacyScreen extends StatelessWidget {
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (_) => const FinancePrivacyIntroScreen(),
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.explore_outlined),
+                      title: Text(context.tr('Экскурс по финансам')),
+                      subtitle: Text(
+                        context.tr(
+                          'Обзор вкладок «Средства» и «Калькулятор вклада»',
+                        ),
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const FinanceTourScreen(),
                         ),
                       ),
                     ),
