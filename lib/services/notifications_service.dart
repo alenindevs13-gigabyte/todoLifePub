@@ -35,6 +35,16 @@ class NotificationsService {
     700,
   ]);
 
+  /// Used when [strongVibrationPattern] is omitted. Android often does not
+  /// vibrate on "sound + default channel vibration"; an explicit pattern fixes
+  /// [NotificationAlertStyle.vibrationAndSound] and keeps [vibrationOnly] consistent.
+  static final _defaultVibrationPattern = Int64List.fromList([
+    0,
+    500,
+    200,
+    500,
+  ]);
+
   static AndroidNotificationDetails _androidDetails({
     required NotificationAlertStyle alertStyle,
     required String channelBaseId,
@@ -53,16 +63,12 @@ class NotificationsService {
 
     switch (alertStyle) {
       case NotificationAlertStyle.vibrationOnly:
-        importance = Importance.max;
-        priority = Priority.high;
-        vibrationPattern =
-            enableVibration && strongVibrationPattern != null
-                ? strongVibrationPattern
-                : null;
       case NotificationAlertStyle.vibrationAndSound:
         importance = Importance.max;
         priority = Priority.high;
-        vibrationPattern = null;
+        vibrationPattern = enableVibration
+            ? (strongVibrationPattern ?? _defaultVibrationPattern)
+            : null;
       case NotificationAlertStyle.soundOnly:
         importance = Importance.max;
         priority = Priority.high;
