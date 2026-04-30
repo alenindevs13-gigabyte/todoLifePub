@@ -172,8 +172,8 @@ class PrivacyScreen extends StatelessWidget {
             children: [
               Text(
                 isEn
-                    ? 'Describe the problem or question. You can attach one photo or video file.'
-                    : 'Опишите проблему или вопрос. Можно приложить один фото- или видеофайл.',
+                    ? 'Describe the problem or question. You can attach a photo and/or video file.'
+                    : 'Опишите проблему или вопрос. Можно приложить фото и/или видеофайл.',
               ),
               const SizedBox(height: 12),
               TextField(

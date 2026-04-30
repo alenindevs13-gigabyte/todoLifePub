@@ -41,7 +41,6 @@ class UserStorage {
   static const _kSalarySplitLast = 'salary_split_last_v4';
   static const _kSalarySplitSaved = 'salary_split_saved_v4';
   static const _kDepositCalculatorDraft = 'deposit_calculator_draft_v1';
-  static const _kSavingsPlanDraft = 'savings_plan_draft_v1';
   static const _kCalendarEvents = 'calendar_events_v1';
   static const _kHabits = 'habits_v1';
 
@@ -404,20 +403,6 @@ class UserStorage {
     await _writeSensitive(_kDepositCalculatorDraft, jsonEncode(draft.toJson()));
   }
 
-  Future<SavingsPlanDraft> loadSavingsPlanDraft() async {
-    final raw = await _readSensitive(_kSavingsPlanDraft);
-    if (raw == null || raw.trim().isEmpty) return SavingsPlanDraft.empty;
-    final decoded = jsonDecode(raw);
-    if (decoded is! Map) return SavingsPlanDraft.empty;
-    return SavingsPlanDraft.fromJson(
-      decoded.map((k, v) => MapEntry(k.toString(), v)),
-    );
-  }
-
-  Future<void> saveSavingsPlanDraft(SavingsPlanDraft draft) async {
-    await _writeSensitive(_kSavingsPlanDraft, jsonEncode(draft.toJson()));
-  }
-
   Future<List<CalendarEvent>> loadCalendarEvents() async {
     final raw = await _readSensitive(_kCalendarEvents);
     if (raw == null || raw.trim().isEmpty) return const [];
@@ -514,7 +499,6 @@ class UserStorage {
       _kSalarySplitSaved,
       _kSalarySplitSavedV3,
       _kDepositCalculatorDraft,
-      _kSavingsPlanDraft,
       _kCalendarEvents,
       _kHabits,
     ];

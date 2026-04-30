@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../../l10n/app_strings.dart';
-import '../../../models/salary_split.dart';
 import '../../formatters/thousands_separator_input_formatter.dart';
 import '../../scope/app_state_scope.dart';
 
@@ -121,7 +120,6 @@ class _SalarySplitScreenState extends State<SalarySplitScreen> {
       return const SafeArea(child: Center(child: CircularProgressIndicator()));
     }
     final draft = appState.salarySplitDraft;
-    final salary = _parse(salaryCtrl.text);
     final percents = draft.percents;
     final totalPercent = _totalPercent(percents);
     final allocatedByPercents = _amount(draft.salary, totalPercent);
@@ -387,7 +385,15 @@ class _SalarySplitScreenState extends State<SalarySplitScreen> {
             ),
             const SizedBox(height: 12),
             FilledButton(
-              onPressed: () => appState.saveCurrentSalarySplit(),
+              onPressed: () async {
+                await appState.saveCurrentSalarySplit();
+                if (!mounted) return;
+                salaryCtrl.text = '';
+                for (final c in _amountCtrls.values) {
+                  c.text = '';
+                }
+                setState(() {});
+              },
               child: Text(context.tr('Сохранить')),
             ),
           ],
@@ -529,51 +535,6 @@ class _SavedBudgetTile extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text('${e.key}: ${formatMoney(e.value)}'),
               ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CategoryAmountRow extends StatelessWidget {
-  const _CategoryAmountRow({
-    required this.title,
-    required this.controller,
-    required this.onChanged,
-    required this.parse,
-  });
-
-  final String title;
-  final TextEditingController controller;
-  final ValueChanged<double> onChanged;
-  final double Function(String) parse;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: 8),
-            TextField(
-              controller: controller,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9\s\u00A0\.,]')),
-                ThousandsSeparatorInputFormatter(),
-              ],
-              decoration: InputDecoration(
-                labelText: context.tr('Сумма'),
-                border: const OutlineInputBorder(),
-              ),
-              onChanged: (s) => onChanged(parse(s)),
-            ),
           ],
         ),
       ),

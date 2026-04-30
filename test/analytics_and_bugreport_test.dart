@@ -86,7 +86,7 @@ void main() {
   });
 
   test(
-    'Finance drafts: deposit and savings inputs persist through storage',
+    'Finance drafts: deposit inputs persist through storage',
     () async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
       final storage = await UserStorage.open();
@@ -101,14 +101,6 @@ void main() {
           termUnit: DepositTermUnit.months,
         ),
       );
-      await appState.updateSavingsPlanDraft(
-        const SavingsPlanDraft(
-          goal: 500000,
-          alreadySaved: 125000,
-          months: 24,
-          annualRatePercent: 8,
-        ),
-      );
 
       final restored = AppState(storage);
       await restored.init();
@@ -117,10 +109,6 @@ void main() {
       expect(restored.depositCalculatorDraft.ratePercentPerYear, 12.5);
       expect(restored.depositCalculatorDraft.termValue, 18);
       expect(restored.depositCalculatorDraft.termUnit, DepositTermUnit.months);
-      expect(restored.savingsPlanDraft.goal, 500000);
-      expect(restored.savingsPlanDraft.alreadySaved, 125000);
-      expect(restored.savingsPlanDraft.months, 24);
-      expect(restored.savingsPlanDraft.annualRatePercent, 8);
     },
   );
 }

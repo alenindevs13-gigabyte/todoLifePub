@@ -91,7 +91,6 @@ class AppState extends ChangeNotifier {
   );
   List<SalarySplitSaved> _savedSalarySplits = const [];
   DepositCalculatorDraft _depositCalculatorDraft = DepositCalculatorDraft.empty;
-  SavingsPlanDraft _savingsPlanDraft = SavingsPlanDraft.empty;
 
   AppLockSettings _lockSettings = const AppLockSettings(
     enabled: false,
@@ -259,7 +258,6 @@ class AppState extends ChangeNotifier {
   SalarySplitDraft get salarySplitDraft => _salarySplitDraft;
   List<SalarySplitSaved> get savedSalarySplits => _savedSalarySplits;
   DepositCalculatorDraft get depositCalculatorDraft => _depositCalculatorDraft;
-  SavingsPlanDraft get savingsPlanDraft => _savingsPlanDraft;
   List<CalendarEvent> get calendarEvents => _calendarEvents;
   List<HabitItem> get habits => _habits;
   List<HabitItem> get activeHabits => _habits
@@ -365,7 +363,6 @@ class AppState extends ChangeNotifier {
     _salarySplitDraft = await _storage.loadSalarySplitDraft();
     _savedSalarySplits = await _storage.loadSavedSalarySplits();
     _depositCalculatorDraft = await _storage.loadDepositCalculatorDraft();
-    _savingsPlanDraft = await _storage.loadSavingsPlanDraft();
     // Show onboarding only on mobile platforms.
     _showPrivacyOnboarding =
         (Platform.isAndroid || Platform.isIOS) &&
@@ -1067,6 +1064,15 @@ class AppState extends ChangeNotifier {
     final record = SalarySplitSaved(savedAtMs: now, draft: _salarySplitDraft);
     _savedSalarySplits = [record, ..._savedSalarySplits];
     await _storage.saveSavedSalarySplits(_savedSalarySplits);
+    const emptyDraft = SalarySplitDraft(
+      salary: 0,
+      percents: {},
+      customAmounts: {},
+      mode: SalarySplitMode.percent,
+      manualAmounts: {},
+    );
+    _salarySplitDraft = emptyDraft;
+    await _storage.saveSalarySplitDraft(emptyDraft);
     notifyListeners();
   }
 
@@ -1189,12 +1195,6 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> updateSavingsPlanDraft(SavingsPlanDraft draft) async {
-    _savingsPlanDraft = draft;
-    await _storage.saveSavingsPlanDraft(draft);
-    notifyListeners();
-  }
-
   String exportUserDataJson() {
     // NOTE: should not be sent anywhere automatically. It's for user-controlled export.
     final map = <String, Object?>{
@@ -1211,7 +1211,6 @@ class AppState extends ChangeNotifier {
       'salarySplitDraft': _salarySplitDraft.toJson(),
       'savedSalarySplits': _savedSalarySplits.map((s) => s.toJson()).toList(),
       'depositCalculatorDraft': _depositCalculatorDraft.toJson(),
-      'savingsPlanDraft': _savingsPlanDraft.toJson(),
     };
     return const JsonEncoder.withIndent('  ').convert(map);
   }
@@ -1233,7 +1232,6 @@ class AppState extends ChangeNotifier {
     );
     _savedSalarySplits = const [];
     _depositCalculatorDraft = DepositCalculatorDraft.empty;
-    _savingsPlanDraft = SavingsPlanDraft.empty;
     _ready = true;
     notifyListeners();
   }

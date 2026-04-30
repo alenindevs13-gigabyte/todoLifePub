@@ -256,7 +256,6 @@ const _en = <String, String>{
   'ДНЕЙ': 'DAYS',
   'Средства': 'Funds',
   'Калькулятор вклада': 'Deposit calculator',
-  'План вкладов': 'Savings plan',
   'Как защищены финансы': 'How finance is protected',
   'Кратко о хранении финансовых данных на устройстве':
       'Briefly: how financial data is kept on your device',
@@ -299,14 +298,6 @@ const _en = <String, String>{
   'Итоговая сумма:': 'Final amount:',
   'Чистая прибыль:': 'Net profit:',
   'Капитализация: 12 раз в год': 'Compounding: 12 times per year',
-  'Сколько ежемесячно откладывать, чтобы к сроку накопить цель, с учётом текущей суммы и ожидаемой годовой доходности. Взносы в конце месяца, капитализация — ежемесячно.':
-      'How much to save monthly to reach your goal by the deadline, considering current savings and expected annual return. Contributions are at month end, compounding is monthly.',
-  'Цель, ₽': 'Goal, ₽',
-  'Уже накоплено, ₽': 'Already saved, ₽',
-  'Срок, месяцев': 'Term, months',
-  'Ожидаемая доходность, % годовых (0 — без роста)':
-      'Expected return, % per year (0 = no growth)',
-  'Ежемесячный взнос': 'Monthly contribution',
   'Кредиты': 'Loans',
   'Инвестиции': 'Investments',
   'Долги': 'Debts',
@@ -342,14 +333,6 @@ const _en = <String, String>{
   'Новая категория': 'New category',
   'Остаток сейчас:': 'Remaining now:',
   'Добавить': 'Add',
-  'Накопления уже не ниже цели — можно настроить новую.':
-      'Savings are already at or above the goal. You can set a new one.',
-  'При нулевой ставке цель недостижима с текущими вводами.':
-      'With a zero rate, the goal cannot be reached with the current inputs.',
-  'С учётом доходности и текущей суммы цель покрывается без ежемесячных взносов.':
-      'With return and current savings, the goal is covered without monthly contributions.',
-  'Проверьте введённые данные: получился отрицательный взнос.':
-      'Check the entered data: the contribution became negative.',
   'Приложение заблокировано': 'App is locked',
   'Введите PIN или подтвердите биометрию.': 'Enter PIN or confirm biometrics.',
   'Сначала выберите способ разблокировки.': 'Choose how to unlock first.',

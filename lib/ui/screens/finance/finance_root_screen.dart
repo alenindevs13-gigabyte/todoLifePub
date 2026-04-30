@@ -7,9 +7,8 @@ import '../../scope/app_state_scope.dart';
 import 'deposit_calculator_screen.dart';
 import 'finance_privacy_intro_screen.dart';
 import 'salary_split_screen.dart';
-import 'savings_plan_screen.dart';
 
-/// Вкладки: распределение ЗП, депозитный калькулятор, план регулярных взносов.
+/// Вкладки: распределение средств, депозитный калькулятор.
 class FinanceRootScreen extends StatefulWidget {
   const FinanceRootScreen({super.key});
 
@@ -25,7 +24,7 @@ class _FinanceRootScreenState extends State<FinanceRootScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 2, vsync: this);
   }
 
   @override
@@ -64,7 +63,6 @@ class _FinanceRootScreenState extends State<FinanceRootScreen>
             tabs: [
               Tab(text: context.tr('Средства')),
               Tab(text: context.tr('Калькулятор вклада')),
-              Tab(text: context.tr('План вкладов')),
             ],
           ),
         ),
@@ -74,7 +72,6 @@ class _FinanceRootScreenState extends State<FinanceRootScreen>
             children: const [
               _KeepAliveTab(child: SalarySplitScreen()),
               _KeepAliveTab(child: DepositCalculatorScreen()),
-              _KeepAliveTab(child: SavingsPlanScreen()),
             ],
           ),
         ),

@@ -60,7 +60,7 @@ class _PrivacyOnboardingScreenState extends State<PrivacyOnboardingScreen> {
       icon: Icons.account_balance_wallet_outlined,
       title: 'Финансы',
       text:
-          'Планируйте средства, рассчитывайте вклад и цель накоплений. Финансовые данные остаются на устройстве и относятся к чувствительным.',
+          'Планируйте средства и рассчитывайте вклад. Финансовые данные остаются на устройстве и относятся к чувствительным.',
     ),
     (
       icon: Icons.settings_outlined,
@@ -99,7 +99,7 @@ class _PrivacyOnboardingScreenState extends State<PrivacyOnboardingScreen> {
       icon: Icons.account_balance_wallet_outlined,
       title: 'Finance',
       text:
-          'Plan funds, calculate deposits, and estimate savings goals. Financial data stays on your device and is treated as sensitive.',
+          'Plan funds and explore deposits. Financial data stays on your device and is treated as sensitive.',
     ),
     (
       icon: Icons.settings_outlined,
