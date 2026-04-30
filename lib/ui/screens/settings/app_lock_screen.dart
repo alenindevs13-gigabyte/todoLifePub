@@ -18,6 +18,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
   String? _error;
   bool? _hasPin;
   bool? _deviceAuthAvailable;
+  bool? _initBiometricSetting;
   bool _initInFlight = false;
   bool _showPinEntry = false;
   AppState? _cachedAppState;
@@ -37,6 +38,11 @@ class _AppLockScreenState extends State<AppLockScreen> {
   }
 
   Future<void> _init(AppState appState) async {
+    final bio = appState.lockSettings.biometricEnabled;
+    if (_initBiometricSetting != bio) {
+      _initBiometricSetting = bio;
+      _deviceAuthAvailable = null;
+    }
     if (_hasPin != null && _deviceAuthAvailable != null) return;
     if (_initInFlight) return;
     _initInFlight = true;

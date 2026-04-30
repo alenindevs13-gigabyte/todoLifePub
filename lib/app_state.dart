@@ -732,12 +732,13 @@ class AppState extends ChangeNotifier {
   Future<void> clearAppPin() => _appLock.clearPin();
   Future<bool> verifyAppPin(String pin) => _appLock.verifyPin(pin);
   Future<bool> authenticateWithDevice({bool biometricOnly = false}) async {
-    // FLAG_SECURE (screenshot block) breaks BiometricPrompt on some Android devices.
-    final releaseSecureForAuth = !kIsWeb &&
-        Platform.isAndroid &&
-        _lockSettings.preventScreenshots;
-    if (releaseSecureForAuth) {
+    // BiometricPrompt often fails or never completes if FLAG_SECURE is on; some
+    // OEMs also glitch if the window was ever secured. Clear for every attempt,
+    // then restore the user’s screenshot setting.
+    final isAndroid = !kIsWeb && Platform.isAndroid;
+    if (isAndroid) {
       await AndroidSecureScreen.setSecure(false);
+      await Future<void>.delayed(const Duration(milliseconds: 60));
     }
     _deviceAuthInProgress = true;
     try {
@@ -747,8 +748,8 @@ class AppState extends ChangeNotifier {
       );
     } finally {
       _deviceAuthInProgress = false;
-      if (releaseSecureForAuth) {
-        await AndroidSecureScreen.setSecure(true);
+      if (isAndroid) {
+        await AndroidSecureScreen.setSecure(_lockSettings.preventScreenshots);
       }
     }
   }

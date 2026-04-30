@@ -87,7 +87,10 @@ class AppLockService {
       localizedReason: reason,
       biometricOnly: biometricOnly,
       sensitiveTransaction: false,
-      persistAcrossBackgrounding: true,
+      // Sticky retry after pause/resume can fire a second BiometricPrompt and
+      // swallow the first success on some Android builds; lock screen uses
+      // explicit user action instead.
+      persistAcrossBackgrounding: false,
     );
   }
 
@@ -110,7 +113,7 @@ class AppLockService {
           localizedReason: reason,
           biometricOnly: biometricOnly,
           sensitiveTransaction: false,
-          persistAcrossBackgrounding: true,
+          persistAcrossBackgrounding: false,
         );
       } on LocalAuthException catch (e, st) {
         onError?.call(e, st);
